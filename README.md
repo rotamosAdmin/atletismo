@@ -151,6 +151,8 @@ del selector de club de la web está en `web/index.html` (`<meta name="club" …
 2. **Netlify** (plan gratuito): *Add new site → Import an existing project → GitHub* y elige el repo
    (autoriza a Netlify a ver los repos privados de la cuenta). La configuración la toma de
    `netlify.toml`: carpeta publicada `web`, sin comando de build. Cada push a `main` publica la web.
+   Si al abrirla pide iniciar sesión en Netlify (error 401), quita la protección en *Site configuration →
+   Access & security → Visitor access → Site protection → No protection*.
    Comprueba que la web muestra las jornadas y que
    `https://<tu-sitio>.netlify.app/historial/resultados.csv` da 404.
 3. **`club.json`**: pon los nombres del club (ver arriba) y, si cambias de club, también

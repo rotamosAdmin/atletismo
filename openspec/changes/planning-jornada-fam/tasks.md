@@ -43,8 +43,8 @@
 ## 5. Automatización y publicación
 
 - [x] 5.1 Añadir `python -m fam <url> --publicar` (comprobación de privacidad de `web/`, commit único solo si hay cambios y push) y el workflow `.github/workflows/tests.yml` (tests en cada push), y verificar publicando la jornada 14036 y que el workflow pasa en GitHub
-- [ ] 5.2 Conectar Netlify al repo privado con `web/` como carpeta publicada y sin build, y verificar que la URL publicada muestra la jornada y que `historial/resultados.csv` no es accesible
-- [ ] 5.3 Documentar en `README.md` la puesta en marcha (repo, Netlify, `club.json`) y cómo publicar una jornada desde el ordenador, y verificar siguiendo los pasos
+- [x] 5.2 Conectar Netlify al repo privado con `web/` como carpeta publicada y sin build, y verificar que la URL publicada muestra la jornada y que `historial/resultados.csv` no es accesible
+- [x] 5.3 Documentar en `README.md` la puesta en marcha (repo, Netlify, `club.json`) y cómo publicar una jornada desde el ordenador, y verificar siguiendo los pasos
 
 ## 6. Verificación de extremo a extremo
 

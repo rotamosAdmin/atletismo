@@ -1,5 +1,5 @@
 /* Service worker: caché primero para la estructura, red primero para los datos (JSON). */
-const VERSION = 'planning-v1';
+const VERSION = 'planning-v2';
 const ESTRUCTURA = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icon.svg'];
 
 self.addEventListener('install', e => {
@@ -51,7 +51,11 @@ self.addEventListener('fetch', e => {
   } else if (url.pathname.includes('/descargas/')) {
     e.respondWith(redPrimero(req));
   } else if (req.mode === 'navigate') {
-    e.respondWith(cachePrimero(new Request(new URL('index.html', self.registration.scope))));
+    // Solo la portada se sirve desde caché; cualquier otra ruta va a la red (y da 404 si no existe).
+    const inicio = new URL(self.registration.scope).pathname;
+    if (url.pathname === inicio || url.pathname === inicio + 'index.html') {
+      e.respondWith(cachePrimero(new Request(new URL('index.html', self.registration.scope))));
+    }
   } else {
     e.respondWith(cachePrimero(req));
   }
