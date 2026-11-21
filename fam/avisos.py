@@ -1,0 +1,313 @@
+"""Aviso por correo a los clubes suscritos: configuración, selección, contenido y orquestación.
+
+El contenido del aviso de un club (``contenido_aviso``) es la única fuente del PDF, del cuerpo del
+correo y del resumen que evita los reenvíos, de modo que los tres no pueden contradecirse.
+"""
+
+import hashlib
+import html
+import json
+import re
+import unicodedata
+from pathlib import Path
+
+from . import correo
+from .club import Club
+from .salida import estado_jornada
+from .texto import normalizar_club
+
+ESTADO_AVISABLE = "Lista de salida"
+RUTA_REGISTRO = Path(".avisos") / "enviados.json"
+
+
+class AvisosNoValidos(ValueError):
+    pass
+
+
+class Suscripcion:
+    """Un club que quiere recibir el aviso: sus nombres en la FAM y sus direcciones."""
+
+    def __init__(self, nombres, emails):
+        self.nombres = nombres
+        self.emails = emails
+        self._normalizados = {normalizar_club(n) for n in nombres}
+
+    @property
+    def clave(self):
+        return normalizar_club(self.nombres[0])
+
+    def es_del_club(self, club):
+        return normalizar_club(club) in self._normalizados
+
+
+# --- 2.1 configuración -------------------------------------------------------------------------
+
+def _lista_de_textos(entrada, campo, posicion):
+    valor = entrada.get(campo)
+    if (not isinstance(valor, list) or not valor
+            or not all(isinstance(v, str) and v.strip() for v in valor)):
+        raise AvisosNoValidos(
+            f"avisos.json: el club nº {posicion} necesita '{campo}' como lista de textos no vacíos")
+    return [v.strip() for v in valor]
+
+
+def cargar_avisos(ruta):
+    """Lee avisos.json. Un fichero ausente equivale a "sin avisos" (lista vacía)."""
+    ruta = Path(ruta)
+    if not ruta.exists():
+        return []
+    try:
+        datos = json.loads(ruta.read_text(encoding="utf-8-sig"))
+    except json.JSONDecodeError as e:
+        raise AvisosNoValidos(f"avisos.json no es un JSON válido: {e}") from e
+    if not isinstance(datos, list):
+        raise AvisosNoValidos("avisos.json debe ser una lista de clubes")
+    suscripciones = []
+    for i, entrada in enumerate(datos, 1):
+        if not isinstance(entrada, dict):
+            raise AvisosNoValidos(f"avisos.json: el club nº {i} debe ser un objeto con 'nombres' y 'emails'")
+        suscripciones.append(Suscripcion(_lista_de_textos(entrada, "nombres", i),
+                                         _lista_de_textos(entrada, "emails", i)))
+    return suscripciones
+
+
+# --- 2.2 y 2.3 selección ------------------------------------------------------------------------
+
+def clubes_de_la_jornada(jornada):
+    return {a["club"] for p in jornada["pruebas"] for g in p["grupos"] for a in g["atletas"]}
+
+
+def seleccionar(jornada, suscripciones):
+    """Divide los clubes suscritos en (con atletas en la jornada, sin atletas con sus parecidos)."""
+    clubes = clubes_de_la_jornada(jornada)
+    con_atletas, sin_atletas = [], []
+    for s in suscripciones:
+        if any(s.es_del_club(c) for c in clubes):
+            con_atletas.append(s)
+        else:
+            sin_atletas.append((s, Club(s.nombres).parecidos(clubes)))
+    return con_atletas, sin_atletas
+
+
+# --- 3.1 contenido ------------------------------------------------------------------------------
+
+def _minutos(hora):
+    try:
+        h, m = str(hora).split(":")
+        return int(h) * 60 + int(m)
+    except ValueError:
+        return 24 * 60  # sin hora: al final
+
+
+def _dorsal(atleta):
+    d = atleta["dorsal"]
+    return (0, int(d), atleta["nombre"]) if str(d).isdigit() else (1, 0, atleta["nombre"])
+
+
+def contenido_aviso(jornada, suscripcion):
+    """Lo que ve un club en su aviso: solo sus atletas y solo nombre, dorsal y categoría.
+
+    Se construye campo a campo (sin MI, resultado ni licencia) para que no pueda colarse nada más.
+    """
+    entradas = []
+    for p in jornada["pruebas"]:
+        for g in p["grupos"]:
+            atletas = [a for a in g["atletas"] if suscripcion.es_del_club(a["club"])]
+            if not atletas:
+                continue
+            entradas.append({
+                "hora": p["hora"],
+                "descripcion": p["descripcion"],
+                "grupo": g["nombre"],
+                "hora_grupo": g["hora"],
+                "atletas": [{"nombre": a["nombre"], "dorsal": a["dorsal"], "categoria": a["categoria"]}
+                            for a in sorted(atletas, key=_dorsal)],
+            })
+    entradas.sort(key=lambda e: (_minutos(e["hora"]), _minutos(e["hora_grupo"]), e["descripcion"]))
+    return {
+        "jornada": jornada["nombre"],
+        "fecha": jornada["fecha"],
+        "lugar": jornada["lugar"],
+        "club": suscripcion.nombres[0],
+        "pruebas": entradas,
+    }
+
+
+# --- 4.1 resumen --------------------------------------------------------------------------------
+
+def resumen(contenido):
+    """Huella del contenido del aviso: solo cambia si cambia algo que lleva el PDF."""
+    texto = json.dumps(contenido, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+
+# --- 4.2 registro de envíos ---------------------------------------------------------------------
+
+def _clave_registro(id_jornada, suscripcion):
+    return f"{id_jornada}|{suscripcion.clave}"
+
+
+def leer_registro(ruta):
+    """Registro local de envíos. Ausente, vacío o corrupto equivale a un registro vacío."""
+    try:
+        datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return datos if isinstance(datos, dict) else {}
+
+
+def escribir_registro(ruta, registro):
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps(registro, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
+                    encoding="utf-8")
+
+
+# --- 4.3 cuerpo del correo ----------------------------------------------------------------------
+
+def asunto(contenido):
+    return f"Aviso de jornada: {contenido['jornada']} ({contenido['fecha']})"
+
+
+def cuerpo_texto(contenido):
+    """Cuerpo en texto plano con la misma información que el PDF."""
+    lineas = [
+        "Este es un aviso automático con la hora de las pruebas de vuestros atletas.",
+        "",
+        f"{contenido['jornada']} - {contenido['fecha']} - {contenido['lugar']}",
+        f"Club: {contenido['club']}",
+        "",
+    ]
+    for e in contenido["pruebas"]:
+        lineas.append(f"{e['hora']}  {e['descripcion']} - {e['grupo']} ({e['hora_grupo']})")
+        for a in e["atletas"]:
+            lineas.append(f"       {a['nombre']} (dorsal {a['dorsal']}, {a['categoria']})")
+        lineas.append("")
+    lineas.append("El PDF adjunto contiene lo mismo, listo para imprimir.")
+    return "\n".join(lineas) + "\n"
+
+
+def cuerpo_html(contenido):
+    """Versión HTML del cuerpo: mismo contenido, con la jornada y cada prueba resaltadas.
+
+    Solo estilos en línea (los clientes de correo ignoran las hojas de estilo), sin imágenes,
+    enlaces ni scripts. Todo texto procedente de la FAM se escapa.
+    """
+    e = html.escape
+    partes = [
+        '<html><body style="margin:0;padding:16px;background:#f4f4f4;font-family:Arial,Helvetica,sans-serif;'
+        'color:#222;">',
+        '<div style="max-width:560px;margin:0 auto;background:#ffffff;padding:16px;">',
+        '<p style="margin:0 0 12px;font-size:13px;color:#666;">'
+        'Este es un aviso automático con la hora de las pruebas de vuestros atletas.</p>',
+        f'<h1 style="margin:0 0 4px;font-size:22px;">{e(contenido["jornada"])}</h1>',
+        f'<p style="margin:0 0 4px;font-size:14px;">{e(contenido["fecha"])} &middot; {e(contenido["lugar"])}</p>',
+        f'<p style="margin:0 0 16px;font-size:14px;"><b>Club:</b> {e(contenido["club"])}</p>',
+    ]
+    for p in contenido["pruebas"]:
+        partes.append(
+            '<div style="margin:0 0 14px;border-left:4px solid #1a5fb4;background:#eef4fb;padding:8px 12px;">'
+            f'<div style="font-size:16px;"><b>{e(p["hora"])}</b> &nbsp;<b>{e(p["descripcion"])}</b></div>'
+            f'<div style="font-size:13px;color:#555;margin:2px 0 6px;">{e(p["grupo"])} &middot; {e(p["hora_grupo"])}</div>'
+            '<table cellpadding="3" cellspacing="0" style="font-size:14px;border-collapse:collapse;">')
+        for a in p["atletas"]:
+            partes.append(
+                f'<tr><td style="width:56px;"><b>{e(str(a["dorsal"]))}</b></td>'
+                f'<td>{e(a["nombre"])}</td>'
+                f'<td style="color:#555;padding-left:12px;">{e(a["categoria"])}</td></tr>')
+        partes.append('</table></div>')
+    partes.append('<p style="margin:16px 0 0;font-size:13px;color:#666;">'
+                  'El PDF adjunto contiene lo mismo, listo para imprimir.</p></div></body></html>')
+    return "\n".join(partes) + "\n"
+
+
+def nombre_pdf(id_jornada, suscripcion):
+    ascii_ = unicodedata.normalize("NFKD", suscripcion.nombres[0]).encode("ascii", "ignore").decode()
+    seguro = re.sub(r"[^A-Za-z0-9]+", "-", ascii_).strip("-")
+    return f"aviso-jornada-{id_jornada}-{seguro}.pdf"
+
+
+# --- 5.1 orquestación ---------------------------------------------------------------------------
+
+def avisar_clubes(jornada, raiz, simular=False, enviar=None, generar_pdf=None,
+                  mostrar=print, avisar=print):
+    """Envía el aviso a cada club suscrito con atletas. Devuelve {enviados, omitidos, fallidos}.
+
+    Nunca lanza por un fallo de correo: se informa y se sigue con el siguiente club.
+    ``enviar(config, mensaje)`` y ``generar_pdf(contenido)`` se pueden sustituir (tests).
+    """
+    resultado = {"enviados": [], "omitidos": [], "fallidos": []}
+    raiz = Path(raiz)
+    try:
+        suscripciones = cargar_avisos(raiz / "avisos.json")
+    except AvisosNoValidos as e:
+        avisar(f"AVISO: no se envían avisos: {e}")
+        return resultado
+    if not suscripciones:
+        return resultado
+
+    estado = estado_jornada(jornada)
+    if estado != ESTADO_AVISABLE:
+        mostrar(f"Avisos: la jornada está '{estado}'; solo se avisa en '{ESTADO_AVISABLE}'.")
+        return resultado
+
+    con_atletas, sin_atletas = seleccionar(jornada, suscripciones)
+    for s, parecidos in sin_atletas:
+        sugerencia = (f" Clubes de la jornada con nombre parecido: {', '.join(sorted(parecidos))}."
+                      if parecidos else "")
+        avisar(f"AVISO: el club suscrito {s.nombres[0]!r} no tiene atletas en la jornada.{sugerencia}")
+
+    ruta_registro = raiz / RUTA_REGISTRO
+    registro = leer_registro(ruta_registro)
+    config = None
+    sin_config = False
+    for s in con_atletas:
+        contenido = contenido_aviso(jornada, s)
+        huella = resumen(contenido)
+        clave = _clave_registro(jornada["id"], s)
+        destinos = ", ".join(s.emails)
+        if registro.get(clave) == huella:
+            resultado["omitidos"].append(s.nombres[0])
+            mostrar(f"Avisos: {s.nombres[0]}: ya enviado, sin cambios.")
+            continue
+        if simular:
+            resultado["enviados"].append(s.nombres[0])
+            pruebas = {(e["hora"], e["descripcion"]) for e in contenido["pruebas"]}
+            atletas = sum(len(e["atletas"]) for e in contenido["pruebas"])
+            mostrar(f"Avisos (simulación): se enviaría a {s.nombres[0]} -> {destinos} "
+                    f"({len(pruebas)} pruebas, {atletas} atletas).")
+            continue
+        if sin_config:
+            resultado["fallidos"].append(s.nombres[0])
+            continue
+        try:
+            if config is None:
+                config = correo.cargar_config(raiz / "correo.json")
+        except correo.CorreoNoConfigurado as e:
+            sin_config = True
+            resultado["fallidos"].append(s.nombres[0])
+            avisar(f"AVISO: no se envía ningún aviso: {e}")
+            continue
+        try:
+            pdf = (generar_pdf or _generar_pdf)(contenido)
+            mensaje = correo.construir_mensaje(
+                config, s.emails, asunto(contenido), cuerpo_texto(contenido),
+                pdf, nombre_pdf(jornada["id"], s), cuerpo_html(contenido))
+            (enviar or correo.enviar)(config, mensaje)
+        except Exception as e:  # un club fallido no detiene a los demás
+            resultado["fallidos"].append(s.nombres[0])
+            avisar(f"AVISO: no se ha podido enviar el aviso a {s.nombres[0]}: {type(e).__name__}: {e}")
+            continue
+        registro[clave] = huella
+        escribir_registro(ruta_registro, registro)
+        resultado["enviados"].append(s.nombres[0])
+        mostrar(f"Avisos: enviado a {s.nombres[0]} -> {destinos}.")
+
+    mostrar(f"Avisos: {len(resultado['enviados'])} {'simulados' if simular else 'enviados'}, "
+            f"{len(resultado['omitidos'])} omitidos, {len(resultado['fallidos'])} fallidos.")
+    return resultado
+
+
+def _generar_pdf(contenido):
+    from .aviso_pdf import generar_pdf  # fpdf2 solo se importa si hay algo que enviar
+    return generar_pdf(contenido)

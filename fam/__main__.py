@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import descarga, historial
+from . import avisos, descarga, historial
 from .club import Club
 from .lector import Descargador, UrlNoValida, extraer_jornada
 from .salida import escribir_jornada, problemas_privacidad
@@ -35,7 +35,14 @@ def main(argv=None):
     ap.add_argument("--raiz", default=str(RAIZ), help="carpeta del proyecto (por defecto, la del repo)")
     ap.add_argument("--pausa", type=float, default=1.0, help="segundos entre peticiones (por defecto 1)")
     ap.add_argument("--publicar", action="store_true",
-                    help="tras extraer, hace un único commit de web/ e historial/ y git push")
+                    help="tras extraer, hace un único commit de web/ e historial/ y git push, "
+                         "y envía los avisos por correo a los clubes de avisos.json")
+    grupo_avisos = ap.add_mutually_exclusive_group()
+    grupo_avisos.add_argument("--simular-avisos", action="store_true",
+                              help="muestra a quién se enviaría el aviso, sin enviar nada "
+                                   "(funciona también sin --publicar)")
+    grupo_avisos.add_argument("--sin-avisos", action="store_true",
+                              help="con --publicar, publica sin enviar avisos por correo")
     args = ap.parse_args(argv)
     raiz = Path(args.raiz)
 
@@ -76,9 +83,12 @@ def main(argv=None):
 
     mensaje = f"Jornada {jornada['id']}: {jornada['nombre']} ({publicos['estado']})"
     _salida_actions(mensaje=mensaje, jornada=jornada["id"])
-    if args.publicar:
-        return publicar(raiz, mensaje)
-    return 0
+    codigo = publicar(raiz, mensaje) if args.publicar else 0
+    # El aviso va después de publicar y solo si se ha publicado bien (también con "sin cambios").
+    # Un fallo de correo no cambia el código de salida: la publicación ya está hecha.
+    if codigo == 0 and not args.sin_avisos and (args.publicar or args.simular_avisos):
+        avisos.avisar_clubes(jornada, raiz, simular=args.simular_avisos, avisar=avisar)
+    return codigo
 
 
 def publicar(raiz, mensaje):

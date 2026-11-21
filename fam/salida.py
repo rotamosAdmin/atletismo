@@ -8,12 +8,18 @@ from pathlib import Path
 # Licencias FAM: "M12345" o "M-1234567-A-T-s"
 PATRON_LICENCIA = re.compile(r"\bM-?\d{5,7}(?:-[A-Z]-[A-Z]-s)?\b")
 
+# Ficheros privados del aviso por correo (direcciones de terceros y credenciales)
+FICHEROS_PRIVADOS = {"avisos.json", "correo.json"}
+
 
 def problemas_privacidad(dir_web):
     """Lista de problemas si algún fichero publicado contiene licencias o datos del historial."""
     problemas = []
     for f in sorted(Path(dir_web).rglob("*")):
         if not f.is_file():
+            continue
+        if f.name in FICHEROS_PRIVADOS:
+            problemas.append(f"{f}: fichero privado del aviso por correo")
             continue
         if f.suffix == ".csv" or "historial" in f.parts:
             problemas.append(f"{f}: parece un fichero del historial")

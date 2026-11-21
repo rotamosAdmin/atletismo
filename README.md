@@ -12,6 +12,7 @@ Tu PC                                   GitHub (repo privado)            Netlify
   web/        web estática publicada  ◀── jornadas/<id>.json, descargas/<id>.html
   historial/  resultados.csv (privado, NO se publica)
   club.json   nombres del club propio
+  avisos.json clubes que reciben el aviso por correo (privado, NO se publica)
 ```
 
 La extracción se lanza desde un ordenador con conexión normal (p. ej. el de casa): la web de la FAM
@@ -47,6 +48,17 @@ la web en un par de minutos.
 
 Se puede lanzar las veces que haga falta: la víspera (lista de salida) y otra vez al terminar
 (resultados e historial). Cada ejecución sustituye los datos anteriores de esa jornada.
+
+Si existe `avisos.json`, después de publicar se envían los avisos por correo a los clubes suscritos
+(ver [Aviso por correo a los clubes](#aviso-por-correo-a-los-clubes)). Opciones:
+
+- `--simular-avisos`: muestra a qué clubes y direcciones se enviaría, sin enviar nada ni anotar nada.
+  Funciona también sin `--publicar`.
+- `--sin-avisos`: publica sin enviar avisos.
+
+El orden es siempre **publicar primero, avisar después**, y solo si la publicación ha ido bien
+(también cuenta "sin cambios"): si falla `git push`, no se envía nada. Un fallo de correo no cambia el
+código de salida del comando, porque la web ya está publicada.
 
 Al terminar muestra un resumen. Conviene revisar:
 
@@ -137,6 +149,95 @@ Lista de nombres con los que el club puede figurar en la FAM. Se comparan sin di
 acentos ni puntuación (`ATLETISMO MORALZARZAL` coincide con `Atletismo Moralzarzal`), pero una
 abreviatura distinta, como `At. Moralzarzal`, hay que añadirla como otro nombre. El nombre por defecto
 del selector de club de la web está en `web/index.html` (`<meta name="club" …>`).
+
+## Aviso por correo a los clubes
+
+Cada club suscrito recibe, **antes de que empiece la jornada**, un correo con un PDF con la hora de
+las pruebas en que compiten sus atletas y quiénes son. Pensado para quien no quiere abrir la web: el
+cuerpo del correo repite lo mismo en texto, así que se entiende desde el móvil sin abrir el adjunto.
+
+### `avisos.json` (clubes y direcciones)
+
+En la raíz del repo, junto a `club.json`. Va versionado en el repo **privado** (contiene direcciones de
+terceros) y nunca debe estar en `web/`: si aparece allí, `--publicar` se detiene.
+Hay un ejemplo en `avisos.ejemplo.json`:
+
+```json
+[
+  {
+    "nombres": ["Atletismo Moralzarzal", "At. Moralzarzal"],
+    "emails": ["entrenadora@ejemplo.es"]
+  }
+]
+```
+
+- `nombres`: las formas con que el club puede figurar en la FAM (se comparan sin distinguir
+  mayúsculas, acentos ni puntuación, pero una abreviatura distinta hay que añadirla).
+- `emails`: todas las direcciones del club van en "Para" de un único correo; un club nunca ve las
+  direcciones ni los atletas de otro.
+- Sin fichero, no se envía nada. Para dejar de avisar, vacía la lista o usa `--sin-avisos`.
+
+Si un club suscrito no tiene atletas en la jornada, se muestra un `AVISO` con los clubes de la jornada
+de nombre parecido, para detectar variantes del nombre que falten (p. ej. `A. Moralzarzal`).
+
+### Qué lleva el PDF y el correo
+
+Por prueba en la que compite el club, ordenadas por hora: hora de la prueba, descripción, grupo con su
+hora, y los atletas **del club** con dorsal, nombre y categoría. No lleva MI, resultados, licencias ni
+atletas de otros clubes. El cuerpo del correo contiene exactamente lo mismo, en dos versiones dentro
+del mismo mensaje: una con formato (HTML sencillo: título de la jornada en grande, cada prueba
+resaltada con su hora en negrita, y los atletas en una tabla con el dorsal en negrita) y otra en texto
+plano, que es la que muestra un cliente de correo sin HTML:
+
+```
+10:30  Longitud Sub 10 Masculino - Grupo A (10:30)
+       Tonó Pogaze Geveno (dorsal 144, S10)
+```
+
+### Cuándo se envía
+
+- Solo con la jornada en **Lista de salida**; en curso o finalizada no se envía nada.
+- Una vez por jornada y club: al relanzar (p. ej. con resultados) no se reenvía si el PDF no cambia. Si
+  cambia una hora, una prueba o los atletas del club, se envía de nuevo.
+- Lo enviado se anota en `.avisos/enviados.json` (local, no versionado). Un envío fallido no se anota y
+  se reintenta en la siguiente publicación. Para forzar el reenvío a un club, borra su entrada. Al ser
+  local, publicar desde otro ordenador reenvía los avisos de la jornada.
+
+### `correo.json` (credenciales de envío)
+
+Copia `correo.ejemplo.json` a `correo.json` (ignorado por git) y rellénalo:
+
+```json
+{
+  "servidor": "smtp.gmail.com",
+  "puerto": 587,
+  "usuario": "avisos.cuenta.dedicada@gmail.com",
+  "contrasena": "contraseña-de-aplicación-de-16-letras",
+  "remitente": "Avisos de jornada <avisos.cuenta.dedicada@gmail.com>"
+}
+```
+
+- Usa una **cuenta dedicada** a los avisos, no la personal: envía a terceros.
+- `contrasena` es una *contraseña de aplicación* (en Gmail: Cuenta de Google → Seguridad →
+  Verificación en dos pasos → Contraseñas de aplicaciones), no la contraseña de la cuenta.
+- Puerto 587 usa STARTTLS; el 465, SSL directo.
+- Si falta `correo.json`, se informa y no se envía nada (la publicación no se ve afectada).
+
+### Probar antes de enviar
+
+```bash
+python -m fam <url> --simular-avisos
+```
+
+Muestra, sin enviar ni anotar nada, a quién se enviaría:
+
+```
+AVISO: el club suscrito 'Atletismo Moralzarzal' no tiene atletas en la jornada.
+Avisos (simulación): se enviaría a A.D. Sprint -> sprint@ejemplo.es, otro@ejemplo.es (18 pruebas, 181 atletas).
+Avisos: 1 simulados, 0 omitidos, 0 fallidos.
+```
+
+Antes de avisar a un club real, prueba con direcciones propias en `avisos.json`.
 
 ## Puesta en marcha
 

@@ -6,3 +6,5 @@ venv/
 .env
 .vscode/
 .idea/
+correo.json
+.avisos/
