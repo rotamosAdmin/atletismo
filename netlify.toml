@@ -1,0 +1,20 @@
+# Netlify publica SOLO la carpeta web/ y sin comando de build.
+# historial/ y el resto del repo quedan fuera de la web.
+[build]
+  publish = "web"
+  command = ""
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/jornadas/*"
+  [headers.values]
+    Cache-Control = "no-cache"

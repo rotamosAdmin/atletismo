@@ -1,0 +1,264 @@
+/* Planning de jornada FAM. Mismo código para la web y para el fichero único compartible. */
+(function () {
+  'use strict';
+
+  // ---------- Lógica pura (también se usa desde los tests con Node) ----------
+  const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const SIN_MARCA = /^(DNS|DNF|DQ|NM)$/i;
+  const esSinMarca = r => SIN_MARCA.test((r || '').trim());
+
+  /** Convierte "1:48.76", "35.19" o "3.58" a número (segundos o metros). */
+  function aNumero(s) {
+    s = (s || '').trim().replace(',', '.');
+    if (!/^\d+(:\d+)*(\.\d+)?$/.test(s)) return null;
+    return Math.round(s.split(':').reduce((a, p) => a * 60 + parseFloat(p), 0) * 1000) / 1000;
+  }
+
+  /** Carrera si empieza por una distancia en metros ("500m ...") o es de vallas o marcha. */
+  const esCarrera = desc => /^\s*\d+(\.\d+)?\s*m\b/i.test(desc || '') || /vallas|marcha/i.test(desc || '');
+
+  /** ¿Mejora el resultado a la MI? Menor en carreras, mayor en concursos. */
+  function mejoraMI(desc, mi, resultado) {
+    if (!mi || !resultado || esSinMarca(resultado)) return false;
+    const a = aNumero(mi), b = aNumero(resultado);
+    if (a == null || b == null) return false;
+    return esCarrera(desc) ? b < a : b > a;
+  }
+
+  /** Clave ordenable a partir de "dd/mm/aaaa" y "h:mm". */
+  function claveHora(fecha, hora) {
+    const [d, m, y] = (fecha || '').split('/');
+    const [h, mi] = (hora || '').split(':');
+    return `${y || '0000'}-${(m || '00').padStart(2, '0')}-${(d || '00').padStart(2, '0')} ${(h || '99').padStart(2, '0')}:${(mi || '99').padStart(2, '0')}`;
+  }
+
+  /** Lista plana {p, g, a} de todos los atletas de la jornada. */
+  function filasDe(jornada) {
+    const filas = [];
+    (jornada.pruebas || []).forEach(p => (p.grupos || []).forEach(g => (g.atletas || []).forEach(a => {
+      filas.push({ p, g, a, clave: claveHora(g.fecha || p.fecha, g.hora || p.hora) });
+    })));
+    return filas;
+  }
+
+  const clubesDe = filas => [...new Set(filas.map(f => f.a.club).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'es'));
+
+  /** Búsqueda por dorsal exacto o por palabras del nombre (sin acentos ni mayúsculas). */
+  function seleccionar(filas, { club, q }) {
+    const nq = norm(q);
+    if (nq) {
+      if (/^\d+$/.test(nq)) return filas.filter(f => String(f.a.dorsal).trim() === nq);
+      const palabras = nq.split(' ');
+      return filas.filter(f => { const n = norm(f.a.nombre); return palabras.every(w => n.includes(w)); });
+    }
+    return filas.filter(f => f.a.club === club);
+  }
+
+  const claveAtleta = a => norm(a.nombre) + '|' + (a.nacimiento || '');
+
+  /** Agrupa por prueba+grupo, ordenado por hora del grupo. */
+  function porHora(sel) {
+    const m = new Map();
+    sel.forEach(f => {
+      const k = f.p.evento + '|' + f.g.nombre;
+      if (!m.has(k)) m.set(k, { p: f.p, g: f.g, clave: f.clave, filas: [] });
+      m.get(k).filas.push(f);
+    });
+    return [...m.values()].sort((x, y) => x.clave.localeCompare(y.clave) || x.p.descripcion.localeCompare(y.p.descripcion, 'es'));
+  }
+
+  /** Agrupa por atleta; sus pruebas ordenadas por hora del grupo o serie. */
+  function porAtleta(sel) {
+    const m = new Map();
+    sel.forEach(f => {
+      const k = claveAtleta(f.a);
+      if (!m.has(k)) m.set(k, { a: f.a, filas: [] });
+      m.get(k).filas.push(f);
+    });
+    const lista = [...m.values()];
+    lista.forEach(A => A.filas.sort((x, y) => x.clave.localeCompare(y.clave)));
+    return lista.sort((x, y) => x.a.nombre.localeCompare(y.a.nombre, 'es'));
+  }
+
+  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, seleccionar, porHora, porAtleta };
+  if (typeof module !== 'undefined' && module.exports) module.exports = logica;
+  if (typeof document === 'undefined') return;
+
+  // ---------- Interfaz ----------
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
+  const recuperar = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const meta = document.querySelector('meta[name="club"]');
+  const CLUB_POR_DEFECTO = meta ? meta.content : '';
+  const INCRUSTADA = window.JORNADA_INCRUSTADA || null;
+
+  const st = { jornada: null, filas: [], club: '', q: '', vista: 'hora' };
+
+  function leerHash() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    return { j: h.get('j'), club: h.get('club'), q: h.get('q'), v: h.get('v') };
+  }
+  function escribirHash() {
+    if (INCRUSTADA) return;
+    const h = new URLSearchParams();
+    if (st.jornada) h.set('j', st.jornada.id);
+    if (st.club) h.set('club', st.club);
+    if (st.q) h.set('q', st.q);
+    if (st.vista !== 'hora') h.set('v', st.vista);
+    history.replaceState(null, '', '#' + h.toString());
+  }
+
+  function fechaLarga(fecha) {
+    const [d, m, y] = (fecha || '').split('/');
+    if (!y) return fecha || '';
+    return new Date(+y, m - 1, +d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  function marcarTexto(nombre) {
+    const q = norm(st.q);
+    if (!q || /^\d+$/.test(q)) return esc(nombre);
+    // Resalta la primera palabra buscada; solo si las posiciones de norm() coinciden con el original.
+    const nn = norm(nombre), w = q.split(' ')[0], i = nn.indexOf(w);
+    if (i < 0 || nn.length !== nombre.length) return esc(nombre);
+    return esc(nombre.slice(0, i)) + '<mark>' + esc(nombre.slice(i, i + w.length)) + '</mark>' + esc(nombre.slice(i + w.length));
+  }
+
+  function htmlResultado(f) {
+    const a = f.a, mi = a.mi ? 'MI ' + esc(a.mi) : 'Sin MI';
+    if (!a.resultado) return `<div class="res"><div class="mi">${mi}</div></div>`;
+    if (esSinMarca(a.resultado)) {
+      return `<div class="res"><span class="tag ns" title="Tal como lo publica la federación">${esc(a.resultado)}</span><div class="mi">${mi}</div></div>`;
+    }
+    const pb = mejoraMI(f.p.descripcion, a.mi, a.resultado) ? '<span class="tag pb">Mejora MI</span>' : '';
+    const puesto = a.puesto ? esc(a.puesto) + 'º · ' : '';
+    return `<div class="res"><div class="mk">${esc(a.resultado)}</div><div class="pos">${puesto}${mi}</div>${pb}</div>`;
+  }
+
+  const etiquetaPosicion = a => (a.calle && a.calle !== '0') ? 'Calle ' + esc(a.calle) : (a.orden ? 'Orden ' + esc(a.orden) : '');
+  const ordenNum = a => +(a.calle && a.calle !== '0' ? a.calle : a.orden) || 0;
+
+  function render() {
+    escribirHash();
+    const list = $('list');
+    if (!st.jornada) return;
+    const sel = seleccionar(st.filas, st);
+    const atletas = porAtleta(sel);
+    const nP = new Set(sel.map(f => f.p.evento)).size;
+    const horas = sel.map(f => f.g.hora || f.p.hora).filter(Boolean).sort((x, y) => claveHora('', x).localeCompare(claveHora('', y)));
+    $('summary').innerHTML = sel.length
+      ? `${st.q ? 'Buscando en todos los clubes · ' : ''}<b>${atletas.length}</b> atleta${atletas.length !== 1 ? 's' : ''} · <b>${nP}</b> prueba${nP !== 1 ? 's' : ''} · de <b>${esc(horas[0])}</b> a <b>${esc(horas[horas.length - 1])}</b>`
+      : '';
+    if (!sel.length) {
+      list.innerHTML = st.q
+        ? `<div class="empty">No hay resultados para «${esc(st.q)}».<br>Prueba con parte del nombre o con el dorsal.</div>`
+        : `<div class="empty">El club elegido no tiene atletas en esta jornada.</div>`;
+      return;
+    }
+    if (st.vista === 'hora') {
+      list.innerHTML = porHora(sel).map(G => `
+      <section class="card">
+        <div class="card-h"><div class="time">${esc(G.g.hora || G.p.hora)}</div>
+          <div class="ev"><div class="ev-name">${esc(G.p.descripcion)}</div>
+          <div class="ev-meta"><span class="grp">${esc(G.g.nombre)} - ${esc(G.g.hora || G.p.hora)}</span>${G.g.hora && G.g.hora !== G.p.hora ? 'la prueba empieza a las ' + esc(G.p.hora) : ''}</div></div></div>
+        <ul class="ath">${G.filas.slice().sort((x, y) => ordenNum(x.a) - ordenNum(y.a)).map(f => `
+          <li><span class="bib">${esc(f.a.dorsal)}</span>
+            <div class="who"><div class="n">${marcarTexto(f.a.nombre)}</div><div class="d">${esc(f.a.categoria)} · ${etiquetaPosicion(f.a)}${st.q ? ' · ' + esc(f.a.club) : ''}</div></div>
+            ${htmlResultado(f)}</li>`).join('')}</ul>
+      </section>`).join('');
+    } else {
+      list.innerHTML = atletas.map(A => `
+      <section class="card">
+        <div class="ath-h"><span class="bib">${esc(A.a.dorsal)}</span>
+          <div><div class="n">${marcarTexto(A.a.nombre)}</div><div class="d">${esc(A.a.categoria)} · ${esc(A.a.club)}</div></div></div>
+        <ul class="evs">${A.filas.map(f => `
+          <li><div class="time">${esc(f.g.hora || f.p.hora)}</div>
+            <div class="ev"><div class="ev-name">${esc(f.p.descripcion)}</div><div class="ev-meta"><span class="grp">${esc(f.g.nombre)}</span>${etiquetaPosicion(f.a)}</div></div>
+            ${htmlResultado(f)}</li>`).join('')}</ul>
+      </section>`).join('');
+    }
+  }
+
+  function mostrarJornada(j, pref) {
+    st.jornada = j;
+    st.filas = filasDe(j);
+    document.title = j.nombre + ' · Planning';
+    $('j-name').textContent = j.nombre;
+    $('j-meta').textContent = [fechaLarga(j.fecha), j.lugar].filter(Boolean).join(' · ');
+    const extraido = j.extraido_en ? new Date(j.extraido_en).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    $('j-estado').textContent = [j.estado, extraido && 'datos del ' + extraido].filter(Boolean).join(' · ');
+    if (j.fuente) $('fuente').href = j.fuente;
+
+    const clubes = clubesDe(st.filas);
+    const deseado = [pref && pref.club, recuperar('club'), CLUB_POR_DEFECTO].find(c => c && clubes.includes(c));
+    st.club = deseado || clubes[0] || '';
+    $('club').innerHTML = clubes.map(c => `<option${c === st.club ? ' selected' : ''}>${esc(c)}</option>`).join('');
+
+    const om = j.omitidas || [];
+    $('omitidas').hidden = !om.length;
+    $('omitidas').textContent = om.length
+      ? 'Pruebas sin leer (sin atletas publicados todavía o con un formato desconocido); consúltalas en la web de la FAM: ' + om.map(o => o.descripcion || o.evento).join(', ') + '.'
+      : '';
+    if (INCRUSTADA) $('share').hidden = true;
+    else $('dl').href = 'descargas/' + encodeURIComponent(j.id) + '.html';
+    render();
+  }
+
+  async function cargarJson(url) {
+    const r = await fetch(url, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(url + ': ' + r.status);
+    return r.json();
+  }
+
+  async function abrirJornada(id, pref) {
+    try {
+      mostrarJornada(await cargarJson('jornadas/' + encodeURIComponent(id) + '.json'), pref);
+    } catch (e) {
+      $('list').innerHTML = '<div class="empty">No se ha podido cargar la jornada. Si no tienes conexión, ábrela antes con conexión o usa el fichero descargado.</div>';
+    }
+  }
+
+  async function iniciar() {
+    const pref = leerHash();
+    st.vista = pref.v === 'atleta' ? 'atleta' : 'hora';
+    st.q = pref.q || '';
+    $('q').value = st.q;
+    pulsar(st.vista);
+
+    if (INCRUSTADA) {
+      $('sel-jornada-wrap').hidden = true;
+      mostrarJornada(INCRUSTADA, pref);
+      return;
+    }
+    let indice = [];
+    try { indice = await cargarJson('jornadas/index.json'); } catch (e) { /* abajo */ }
+    if (!indice.length) {
+      $('list').innerHTML = '<div class="empty">Todavía no hay jornadas disponibles.</div>';
+      return;
+    }
+    $('jornada').innerHTML = indice.map(j => `<option value="${esc(j.id)}">${esc(j.fecha)} · ${esc(j.nombre)}</option>`).join('');
+    const id = indice.some(j => String(j.id) === pref.j) ? pref.j : String(indice[0].id);
+    $('jornada').value = id;
+    await abrirJornada(id, pref);
+  }
+
+  function pulsar(vista) {
+    $('v-hora').setAttribute('aria-pressed', String(vista === 'hora'));
+    $('v-atleta').setAttribute('aria-pressed', String(vista === 'atleta'));
+  }
+  function estadoRed() { $('j-offline').hidden = navigator.onLine !== false; }
+
+  $('jornada').addEventListener('change', e => abrirJornada(e.target.value, { club: st.club }));
+  $('club').addEventListener('change', e => { st.club = e.target.value; guardar('club', st.club); st.q = ''; $('q').value = ''; render(); });
+  $('q').addEventListener('input', e => { st.q = e.target.value; render(); });
+  $('v-hora').addEventListener('click', () => { st.vista = 'hora'; pulsar('hora'); render(); });
+  $('v-atleta').addEventListener('click', () => { st.vista = 'atleta'; pulsar('atleta'); render(); });
+  window.addEventListener('online', estadoRed);
+  window.addEventListener('offline', estadoRed);
+  estadoRed();
+
+  if (!INCRUSTADA && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* sin modo sin conexión */ });
+  }
+  iniciar();
+})();

@@ -1,0 +1,14 @@
+{
+  "name": "Planning de jornada",
+  "short_name": "Planning",
+  "description": "Pruebas, grupos, horas y marcas de los atletas del club en las jornadas de la FAM (web no oficial).",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F5F7",
+  "theme_color": "#F52F39",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

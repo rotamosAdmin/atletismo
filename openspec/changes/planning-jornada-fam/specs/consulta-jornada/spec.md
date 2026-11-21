@@ -1,0 +1,123 @@
+# Spec Delta
+
+## Purpose
+
+Permitir a entrenadores y familias consultar desde el móvil, en qué pruebas, grupos y horas compiten los atletas de un club en una jornada, con su marca de partida y, al terminar, su resultado, incluso sin conexión.
+
+## ADDED Requirements
+
+### Requirement: Selección de jornada
+La web MUST mostrar las jornadas disponibles, la más reciente primero, y MUST permitir abrir cualquiera de ellas.
+
+#### Scenario: Varias jornadas extraídas
+- **WHEN** se han extraído las jornadas 14035 y 14036
+- **THEN** la web muestra ambas con su nombre y fecha, con la 14036 en primer lugar
+
+### Requirement: Filtrado por club
+La web MUST permitir elegir un club de entre los participantes de la jornada y MUST mostrar todas las pruebas en las que participa algún atleta de ese club, ordenadas por hora.
+
+#### Scenario: Elegir club
+- **WHEN** en la jornada 14036 se elige el club "A.D. Sprint"
+- **THEN** se listan, ordenadas por hora, todas las pruebas con atletas de "A.D. Sprint", y en cada una solo esos atletas
+
+#### Scenario: Lista de clubes
+- **WHEN** se abre el selector de club
+- **THEN** aparecen todos los clubes de la jornada por orden alfabético, tal como figuran en la FAM
+
+### Requirement: Detalle por prueba y atleta
+Para cada prueba mostrada, la web MUST indicar la descripción de la prueba, el grupo o serie y su hora, y para cada atleta su nombre, dorsal, categoría, orden o calle y su MI si la tiene.
+
+#### Scenario: Atleta en una prueba
+- **WHEN** se muestra "Longitud Sub 10 Masculino" para "A.D. Sprint"
+- **THEN** aparece "Grupo A - 10:30" y el atleta "Tonó Pogaze Geveno", dorsal 144, S10, orden 9, MI 2.95
+
+#### Scenario: Carrera por series
+- **WHEN** se muestra "500m Sub 10 Femenino" para "Atletismo Moralzarzal"
+- **THEN** cada atleta aparece bajo su serie con el nombre que publica la FAM (p. ej. "Serie 3 - 10:57")
+
+### Requirement: Búsqueda por nombre o dorsal
+La web MUST permitir buscar atletas por parte de su nombre, sin distinguir mayúsculas ni acentos, o por su dorsal, y MUST mostrar todas las pruebas de los atletas encontrados.
+
+#### Scenario: Búsqueda por nombre sin acentos
+- **WHEN** se busca "tono pogaze"
+- **THEN** aparece "Tonó Pogaze Geveno" con todas sus pruebas, grupos y horas de la jornada
+
+#### Scenario: Búsqueda por dorsal
+- **WHEN** se busca "144"
+- **THEN** aparece el atleta con dorsal 144 y sus pruebas
+
+#### Scenario: Sin coincidencias
+- **WHEN** se busca un texto que no coincide con ningún atleta
+- **THEN** la web indica que no hay resultados
+
+### Requirement: Resultados en jornadas finalizadas
+Cuando una prueba tenga resultados, la web MUST mostrar junto a cada atleta su resultado y su puesto con su nombre.
+
+#### Scenario: Prueba finalizada
+- **WHEN** se consulta una prueba finalizada
+- **THEN** cada atleta mostrado incluye su resultado y su puesto además de su MI de partida
+
+#### Scenario: Atleta no presentado o sin marca
+- **WHEN** un atleta figura en la FAM con resultado "DNS", "DNF", "DQ" o "NM"
+- **THEN** la web muestra exactamente ese texto como resultado, sin puesto
+
+### Requirement: Vista por atleta
+Además de la vista por hora, la web MUST ofrecer una vista agrupada por atleta, que muestre para cada atleta seleccionado (por club o búsqueda) todas sus pruebas de la jornada ordenadas por hora del grupo o serie.
+
+#### Scenario: Atleta con varias pruebas
+- **WHEN** en la vista por atleta del club "Atletismo Moralzarzal" se mira a "Vunuro Lovuvidita Niden"
+- **THEN** aparecen juntas sus dos pruebas, "Longitud Sub 10 Masculino" (Grupo D) y "500m Sub 10 Masculino" (Serie 2), ordenadas por hora
+
+### Requirement: Indicador de mejora de la MI
+Cuando un atleta obtenga un resultado mejor que su MI de partida, la web MUST señalarlo. En carreras es mejor un tiempo menor y en concursos una marca mayor. No se indica mejora si falta la MI o el resultado no es una marca.
+
+#### Scenario: Mejora en un concurso
+- **WHEN** "Vunuro Lovuvidita Niden" parte con MI 3.41 en Longitud y obtiene 3.58
+- **THEN** su resultado aparece con el indicador "Mejora MI"
+
+#### Scenario: Mejora en una carrera
+- **WHEN** "Renus Murivodir Neverarul" parte con MI 2:00.56 en 500m y obtiene 1:48.76
+- **THEN** su resultado aparece con el indicador "Mejora MI"
+
+#### Scenario: Sin MI o sin marca
+- **WHEN** un atleta no tiene MI, o su resultado es "DNS", "DNF", "DQ" o "NM"
+- **THEN** no se muestra el indicador
+
+### Requirement: Identidad visual compatible con la FAM y no oficial
+La web MUST usar tonos rojos compatibles con la web de la FAM y MUST NOT usar su logotipo ni presentarse como web oficial; MUST indicar que es una web no oficial del club y que los datos proceden de atletismomadrid.com.
+
+#### Scenario: Pie de página
+- **WHEN** se abre cualquier jornada
+- **THEN** se ve el aviso de web no oficial con el enlace a atletismomadrid.com, y no aparece el logotipo de la FAM
+
+### Requirement: Uso desde el móvil
+La web MUST poder usarse cómodamente en la pantalla de un móvil, sin desplazamiento horizontal.
+
+#### Scenario: Pantalla estrecha
+- **WHEN** se abre la web en un móvil de 360 px de ancho
+- **THEN** todo el contenido se lee sin desplazamiento horizontal
+
+### Requirement: Funcionamiento sin conexión
+Una vez abierta una jornada con conexión, la web MUST seguir mostrándola sin conexión en ese mismo dispositivo.
+
+#### Scenario: Bloqueo de red durante la jornada
+- **WHEN** un usuario abrió la jornada la víspera y el día de la competición no tiene acceso a la web
+- **THEN** puede consultar la jornada con los últimos datos descargados
+
+#### Scenario: Actualización con conexión
+- **WHEN** hay conexión y existen datos más recientes de la jornada
+- **THEN** la web muestra los datos más recientes
+
+### Requirement: Fichero único compartible por jornada
+Por cada jornada, el sistema MUST generar un único fichero HTML con todos sus datos incluidos que ofrezca la misma consulta por club, nombre y dorsal y funcione abierto directamente en el móvil, sin conexión.
+
+#### Scenario: Compartir por WhatsApp
+- **WHEN** se descarga el fichero de la jornada 14036 y se envía por WhatsApp
+- **THEN** quien lo recibe lo abre en su móvil y puede filtrar por club y buscar atletas sin conexión
+
+### Requirement: Datos publicados limitados
+La web MUST mostrar solo datos de las jornadas tal como los publica la FAM y MUST NOT mostrar la licencia federativa ni el historial acumulado de resultados.
+
+#### Scenario: Contenido publicado
+- **WHEN** se inspeccionan los ficheros publicados de la web
+- **THEN** no contienen licencias ni datos del historial de resultados

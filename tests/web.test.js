@@ -1,0 +1,72 @@
+// Tests de la lógica de la web: node --test tests/
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const L = require('../web/app.js');
+
+test('aNumero convierte tiempos y marcas', () => {
+  assert.strictEqual(L.aNumero('1:48.76'), 108.76);
+  assert.strictEqual(L.aNumero('35.19'), 35.19);
+  assert.strictEqual(L.aNumero('3.58'), 3.58);
+  assert.strictEqual(L.aNumero('DNS'), null);
+  assert.strictEqual(L.aNumero(''), null);
+});
+
+test('esCarrera', () => {
+  assert.ok(L.esCarrera('500m Sub 10 Femenino'));
+  assert.ok(L.esCarrera('60m Vallas Sub 14'));
+  assert.ok(L.esCarrera('Marcha 2km Sub 12'));
+  assert.ok(!L.esCarrera('Longitud Sub 10 Masculino'));
+  assert.ok(!L.esCarrera('Peso (2kg) Sub 12 Femenino'));
+});
+
+test('Mejora MI en concurso (Vunuro Lovuvidita, Longitud 3.41 -> 3.58)', () => {
+  assert.ok(L.mejoraMI('Longitud Sub 10 Masculino', '3.41', '3.58'));
+  assert.ok(!L.mejoraMI('Longitud Sub 10 Masculino', '3.41', '3.30'));
+});
+
+test('Mejora MI en carrera (Renus Murivodir, 500m 2:00.56 -> 1:48.76)', () => {
+  assert.ok(L.mejoraMI('500m Sub 10 Femenino', '2:00.56', '1:48.76'));
+  assert.ok(!L.mejoraMI('500m Sub 10 Femenino', '1:40.00', '1:48.76'));
+});
+
+test('Sin indicador sin MI o con resultado sin marca', () => {
+  assert.ok(!L.mejoraMI('Longitud Sub 10 Masculino', '', '3.58'));
+  for (const r of ['DNS', 'DNF', 'DQ', 'NM', 'dns']) assert.ok(!L.mejoraMI('500m Sub 10', '2:00.00', r));
+  assert.ok(!L.mejoraMI('Longitud', '3.41', '3.41'));
+});
+
+const jornada = id => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'web', 'jornadas', id + '.json'), 'utf8'));
+const hay = id => fs.existsSync(path.join(__dirname, '..', 'web', 'jornadas', id + '.json'));
+
+test('Filtro por club y búsquedas (jornada 14036)', { skip: !hay('14036') }, () => {
+  const filas = L.filasDe(jornada('14036'));
+  const sprint = L.seleccionar(filas, { club: 'A.D. Sprint', q: '' });
+  assert.ok(sprint.length > 0 && sprint.every(f => f.a.club === 'A.D. Sprint'));
+  const grupos = L.porHora(sprint);
+  const claves = grupos.map(g => g.clave);
+  assert.deepStrictEqual(claves, [...claves].sort());
+
+  const jose = L.seleccionar(filas, { club: '', q: 'tono pogaze' });
+  assert.ok(jose.some(f => f.a.nombre === 'Tonó Pogaze Geveno'));
+  const d875 = L.seleccionar(filas, { club: '', q: '144' });
+  assert.ok(d875.length >= 1 && d875.every(f => f.a.dorsal === '144'));
+  assert.strictEqual(L.seleccionar(filas, { club: '', q: 'zzzz nadie' }).length, 0);
+
+  const clubes = L.clubesDe(filas);
+  assert.deepStrictEqual(clubes, [...clubes].sort((a, b) => a.localeCompare(b, 'es')));
+});
+
+test('Vista por atleta: Vunuro Lovuvidita Niden (jornada 14035)', { skip: !hay('14035') }, () => {
+  const filas = L.filasDe(jornada('14035'));
+  const sel = L.seleccionar(filas, { club: 'Atletismo Moralzarzal', q: '' });
+  const simon = L.porAtleta(sel).find(A => A.a.nombre === 'Vunuro Lovuvidita Niden');
+  assert.ok(simon);
+  const pruebas = simon.filas.map(f => `${f.p.descripcion} (${f.g.nombre})`);
+  assert.deepStrictEqual(pruebas, ['500m Sub 10 Masculino (Serie 2)', 'Longitud Sub 10 Masculino (Grupo D)'].sort((a, b) => {
+    const k = s => simon.filas.find(f => `${f.p.descripcion} (${f.g.nombre})` === s).clave;
+    return k(a).localeCompare(k(b));
+  }));
+  assert.strictEqual(pruebas.length, 2);
+});

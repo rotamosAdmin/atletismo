@@ -1,0 +1,82 @@
+"""Uso: python -m fam <url-del-indice-de-la-jornada>"""
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+from . import descarga, historial
+from .club import Club
+from .lector import Descargador, UrlNoValida, extraer_jornada
+from .salida import escribir_jornada
+
+RAIZ = Path(__file__).resolve().parent.parent
+EN_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
+
+
+def avisar(mensaje):
+    if mensaje.startswith("AVISO: "):
+        mensaje = ("::warning::" if EN_ACTIONS else "AVISO: ") + mensaje[len("AVISO: "):]
+    print(mensaje, flush=True)
+
+
+def _salida_actions(**valores):
+    ruta = os.environ.get("GITHUB_OUTPUT")
+    if ruta:
+        with open(ruta, "a", encoding="utf-8") as f:
+            for k, v in valores.items():
+                f.write(f"{k}={v}\n")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="python -m fam", description="Extrae una jornada de la FAM.")
+    ap.add_argument("url", help="URL .../resultadosDirecto/<id>/index.html")
+    ap.add_argument("--raiz", default=str(RAIZ), help="carpeta del proyecto (por defecto, la del repo)")
+    ap.add_argument("--pausa", type=float, default=1.0, help="segundos entre peticiones (por defecto 1)")
+    args = ap.parse_args(argv)
+    raiz = Path(args.raiz)
+
+    try:
+        jornada = extraer_jornada(args.url, obtener=Descargador(args.pausa), avisar=avisar)
+    except UrlNoValida as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:
+        print(f"ERROR: no se ha podido leer la jornada: {type(e).__name__}: {e}", file=sys.stderr)
+        return 1
+
+    if not jornada["pruebas"]:
+        print("ERROR: no se ha podido leer ninguna prueba; no se modifica ningún dato.", file=sys.stderr)
+        return 1
+
+    dir_web = raiz / "web"
+    publicos = escribir_jornada(jornada, dir_web)
+    ruta_descarga = descarga.generar(publicos, dir_web)
+
+    club = Club.cargar(raiz / "club.json")
+    clubes = {a["club"] for p in jornada["pruebas"] for g in p["grupos"] for a in g["atletas"]}
+    propios = sorted(c for c in clubes if club.es_propio(c))
+    print(f"Club propio en la jornada: {', '.join(propios) or '(ninguno)'}")
+    for c in club.parecidos(clubes):
+        avisar(f"AVISO: el club {c!r} se parece al configurado en club.json pero no coincide.")
+    escritas = historial.actualizar(jornada, club, raiz / "historial" / "resultados.csv")
+
+    atletas = sum(len(g["atletas"]) for p in jornada["pruebas"] for g in p["grupos"])
+    print(f"Jornada {jornada['id']}: {jornada['nombre']} ({publicos['estado']}) - {jornada['fecha']}")
+    print(f"  Pruebas leídas: {len(jornada['pruebas'])}, omitidas: {len(jornada['omitidas'])}, "
+          f"atletas: {atletas}, reparaciones: {len(jornada['reparaciones'])}")
+    for o in jornada["omitidas"]:
+        print(f"  Omitida {o['evento']} ({o['descripcion']}): {o['motivo']}")
+    print(f"  Web: {dir_web / 'jornadas' / (jornada['id'] + '.json')}")
+    print(f"  Fichero compartible: {ruta_descarga}")
+    print(f"  Historial: {'sin cambios' if escritas is None else f'{escritas} filas del club'}")
+
+    _salida_actions(
+        mensaje=f"Jornada {jornada['id']}: {jornada['nombre']} ({publicos['estado']})",
+        jornada=jornada["id"],
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

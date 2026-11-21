@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="club" content="Atletismo Moralzarzal">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F52F39">
+<title>Planning de jornada</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="eyebrow"><span id="j-meta"></span><span class="chip-off" id="j-offline" hidden>Sin conexión · últimos datos guardados</span></div>
+  <h1 id="j-name">Planning de jornada</h1>
+  <div class="j-estado" id="j-estado"></div>
+</div></header>
+
+<div class="filters"><div class="wrap">
+  <div id="sel-jornada-wrap">
+    <label class="lbl" for="jornada">Jornada</label>
+    <select id="jornada"></select>
+  </div>
+  <div class="row2">
+    <div><label class="lbl" for="club">Club</label><select id="club"></select></div>
+    <div><label class="lbl" for="q">Buscar atleta</label><input id="q" type="search" placeholder="Nombre o dorsal" autocomplete="off"></div>
+  </div>
+  <div class="tabs" role="group" aria-label="Vista">
+    <button type="button" id="v-hora" aria-pressed="true">Por hora</button><button type="button" id="v-atleta" aria-pressed="false">Por atleta</button>
+  </div>
+</div></div>
+
+<main><div class="wrap">
+  <div class="summary" id="summary" aria-live="polite"></div>
+  <div id="list" class="list"></div>
+  <div class="omitidas" id="omitidas" hidden></div>
+  <div class="share" id="share">
+    <a class="btn" id="dl" href="#" download>Descargar para WhatsApp</a>
+    <p>Un único fichero con toda la jornada que funciona sin conexión.</p>
+  </div>
+  <p class="foot">Web no oficial del club. Datos tomados de los resultados en directo de <a href="https://www.atletismomadrid.com/" target="_blank" rel="noopener" id="fuente">atletismomadrid.com</a>.</p>
+</div></main>
+
+<script src="app.js" defer></script>
+</body>
+</html>
