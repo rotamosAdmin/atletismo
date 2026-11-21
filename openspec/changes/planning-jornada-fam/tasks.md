@@ -32,6 +32,8 @@
 - [x] 3.10 Añadir un test que compruebe que ningún fichero de `web/` contiene licencias ni datos del historial
 - [x] 3.11 Documentar en `README.md` el uso de la web y del fichero compartible, y verificar el texto con la web real
 
+- [x] 3.12 Quitar el club preseleccionado de la web: eliminar la `<meta name="club">` y el uso de `clubes[0]`, resolver el club con enlace, luego recuerdo del dispositivo y, si no hay ninguno, la opción "Elige un club…" con su mensaje; regenerar `web/descargas/`; y verificar con un test de `seleccionar` sin club y, en el navegador, la primera carga sin club, la carga con club recordado, la carga con un recordado que no participa y la carga con `#club=...`
+
 ## 4. Historial de resultados (spec: historial-resultados)
 
 - [x] 4.1 Cargar `club.json` con varios nombres del club, compararlos normalizados y listar en el log los clubes de la jornada que se parecen al configurado, y verificar con tests las variantes "Atletismo Moralzarzal" / "ATLETISMO MORALZARZAL" / "At. Moralzarzal"

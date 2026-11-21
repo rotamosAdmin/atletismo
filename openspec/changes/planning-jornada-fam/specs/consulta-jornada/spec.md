@@ -24,6 +24,24 @@ La web MUST permitir elegir un club de entre los participantes de la jornada y M
 - **WHEN** se abre el selector de club
 - **THEN** aparecen todos los clubes de la jornada por orden alfabético, tal como figuran en la FAM
 
+La web MUST NOT preseleccionar ningún club por su cuenta, porque puede usarla más de un club. Solo MAY aplicar un club que haya elegido el propio usuario: el indicado en el enlace o el último que eligió en ese mismo dispositivo.
+
+#### Scenario: Primera carga sin club
+- **WHEN** se abre la web en un dispositivo donde nunca se ha elegido club y el enlace no indica ninguno
+- **THEN** el selector muestra "Elige un club…", no se lista ninguna prueba y un mensaje invita a elegir un club o a buscar por nombre o dorsal
+
+#### Scenario: Club recordado
+- **WHEN** se abre la web en un dispositivo donde antes se eligió un club y ese club participa en la jornada abierta
+- **THEN** el selector muestra ese club y se listan sus pruebas
+
+#### Scenario: Club recordado que no participa
+- **WHEN** se abre una jornada en la que no participa el club recordado en ese dispositivo
+- **THEN** el selector muestra "Elige un club…", sin elegir otro club en su lugar
+
+#### Scenario: Club indicado en el enlace
+- **WHEN** se abre un enlace que indica un club que participa en la jornada
+- **THEN** se muestra ese club, aunque el dispositivo recordara otro
+
 ### Requirement: Detalle por prueba y atleta
 Para cada prueba mostrada, la web MUST indicar la descripción de la prueba, el grupo o serie y su hora, y para cada atleta su nombre, dorsal, categoría, orden o calle y su MI si la tiene.
 

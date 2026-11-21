@@ -51,7 +51,7 @@
       const palabras = nq.split(' ');
       return filas.filter(f => { const n = norm(f.a.nombre); return palabras.every(w => n.includes(w)); });
     }
-    return filas.filter(f => f.a.club === club);
+    return club ? filas.filter(f => f.a.club === club) : [];
   }
 
   const claveAtleta = a => norm(a.nombre) + '|' + (a.nacimiento || '');
@@ -89,8 +89,6 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
   const recuperar = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-  const meta = document.querySelector('meta[name="club"]');
-  const CLUB_POR_DEFECTO = meta ? meta.content : '';
   const INCRUSTADA = window.JORNADA_INCRUSTADA || null;
 
   const st = { jornada: null, filas: [], club: '', q: '', vista: 'hora' };
@@ -152,7 +150,9 @@
     if (!sel.length) {
       list.innerHTML = st.q
         ? `<div class="empty">No hay resultados para «${esc(st.q)}».<br>Prueba con parte del nombre o con el dorsal.</div>`
-        : `<div class="empty">El club elegido no tiene atletas en esta jornada.</div>`;
+        : st.club
+          ? `<div class="empty">El club elegido no tiene atletas en esta jornada.</div>`
+          : `<div class="empty">Elige un club para ver sus pruebas, o busca un atleta por nombre o dorsal.</div>`;
       return;
     }
     if (st.vista === 'hora') {
@@ -190,9 +190,10 @@
     if (j.fuente) $('fuente').href = j.fuente;
 
     const clubes = clubesDe(st.filas);
-    const deseado = [pref && pref.club, recuperar('club'), CLUB_POR_DEFECTO].find(c => c && clubes.includes(c));
-    st.club = deseado || clubes[0] || '';
-    $('club').innerHTML = clubes.map(c => `<option${c === st.club ? ' selected' : ''}>${esc(c)}</option>`).join('');
+    // Solo se aplica un club que eligió el usuario: el del enlace o el recordado en este dispositivo.
+    st.club = [pref && pref.club, recuperar('club')].find(c => c && clubes.includes(c)) || '';
+    $('club').innerHTML = `<option value=""${st.club ? '' : ' selected'}>Elige un club…</option>`
+      + clubes.map(c => `<option${c === st.club ? ' selected' : ''}>${esc(c)}</option>`).join('');
 
     const om = j.omitidas || [];
     $('omitidas').hidden = !om.length;
@@ -249,7 +250,7 @@
   function estadoRed() { $('j-offline').hidden = navigator.onLine !== false; }
 
   $('jornada').addEventListener('change', e => abrirJornada(e.target.value, { club: st.club }));
-  $('club').addEventListener('change', e => { st.club = e.target.value; guardar('club', st.club); st.q = ''; $('q').value = ''; render(); });
+  $('club').addEventListener('change', e => { st.club = e.target.value; if (st.club) guardar('club', st.club); st.q = ''; $('q').value = ''; render(); });
   $('q').addEventListener('input', e => { st.q = e.target.value; render(); });
   $('v-hora').addEventListener('click', () => { st.vista = 'hora'; pulsar('hora'); render(); });
   $('v-atleta').addEventListener('click', () => { st.vista = 'atleta'; pulsar('atleta'); render(); });

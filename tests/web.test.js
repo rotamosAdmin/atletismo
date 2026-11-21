@@ -58,6 +58,13 @@ test('Filtro por club y búsquedas (jornada 14036)', { skip: !hay('14036') }, ()
   assert.deepStrictEqual(clubes, [...clubes].sort((a, b) => a.localeCompare(b, 'es')));
 });
 
+test('Sin club ni búsqueda no se selecciona nada', { skip: !hay('14036') }, () => {
+  const filas = L.filasDe(jornada('14036'));
+  assert.ok(filas.length > 0);
+  assert.strictEqual(L.seleccionar(filas, { club: '', q: '' }).length, 0);
+  assert.strictEqual(L.seleccionar(filas, { club: undefined, q: '' }).length, 0);
+});
+
 test('Vista por atleta: Vunuro Lovuvidita Niden (jornada 14035)', { skip: !hay('14035') }, () => {
   const filas = L.filasDe(jornada('14035'));
   const sel = L.seleccionar(filas, { club: 'Atletismo Moralzarzal', q: '' });
