@@ -6,14 +6,17 @@ partida (MI) y, cuando la jornada termina, su resultado y puesto. Además guarda
 con los resultados de los atletas del club.
 
 ```
-GitHub (repo privado)                         Netlify
-  Actions "Extraer jornada" ── commit ──▶  publica solo web/
-    python -m fam <url>
+Tu PC                                   GitHub (repo privado)            Netlify
+  python -m fam <url> --publicar ─push─▶  Actions "Tests" ─────────▶  publica solo web/
   fam/        lector + generador (Python)
   web/        web estática publicada  ◀── jornadas/<id>.json, descargas/<id>.html
   historial/  resultados.csv (privado, NO se publica)
   club.json   nombres del club propio
 ```
+
+La extracción se lanza desde un ordenador con conexión normal (p. ej. el de casa): la web de la FAM
+rechaza (error 403) las peticiones que salen de los servidores de GitHub, así que no puede hacerse en
+GitHub Actions.
 
 ## Extraer una jornada en local
 
@@ -32,8 +35,18 @@ La URL es la del índice de la jornada en los resultados en directo de la FAM
 - genera el fichero compartible `web/descargas/<id>.html`;
 - si hay pruebas finalizadas, añade al historial los resultados de los atletas del club.
 
-Se puede lanzar las veces que haga falta: antes de la jornada (lista de salida) y otra vez al terminar
-(resultados). Cada ejecución sustituye los datos anteriores de esa jornada.
+Para **publicar** en la web, añade `--publicar`:
+
+```bash
+python -m fam https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14036/index.html --publicar
+```
+
+Tras extraer, comprueba que `web/` no contiene licencias ni historial, hace un único commit de `web/` e
+`historial/` (`Jornada <id>: <nombre> (<estado>)`, solo si hay cambios) y `git push`. Netlify publica
+la web en un par de minutos.
+
+Se puede lanzar las veces que haga falta: la víspera (lista de salida) y otra vez al terminar
+(resultados e historial). Cada ejecución sustituye los datos anteriores de esa jornada.
 
 Al terminar muestra un resumen. Conviene revisar:
 
@@ -127,29 +140,28 @@ del selector de club de la web está en `web/index.html` (`<meta name="club" …
 
 ## Puesta en marcha
 
-1. **Repositorio privado en GitHub**: crea un repo **privado** y sube este código
-   (`git remote add origin …` y `git push -u origin main`). En *Settings → Actions → General →
-   Workflow permissions* deja marcado *Read and write permissions* (el workflow ya pide `contents: write`).
-2. **Netlify** (plan gratuito): *Add new site → Import an existing project → GitHub* y elige el repo.
-   La configuración la toma de `netlify.toml`: carpeta publicada `web`, sin comando de build. Cada
-   push a `main` publica la web.
-   Comprueba que `https://<tu-sitio>.netlify.app/historial/resultados.csv` da 404.
+1. **Repositorio privado en GitHub**: el código está en el repo **privado** `oianer/atletismo`.
+   En un ordenador nuevo: `git clone https://github.com/oianer/atletismo.git` y
+   `pip install -r requirements.txt`. Hace falta poder hacer `git push` con la cuenta dueña del repo.
+   Si en ese ordenador `gh` tiene varias cuentas, fija la del repo solo para este repositorio:
+   ```bash
+   git config --local credential.https://github.com.helper ""
+   git config --local --add credential.https://github.com.helper '!f() { test "$1" = get && echo username=oianer && echo "password=$(gh auth token --user oianer)"; }; f'
+   ```
+2. **Netlify** (plan gratuito): *Add new site → Import an existing project → GitHub* y elige el repo
+   (autoriza a Netlify a ver los repos privados de la cuenta). La configuración la toma de
+   `netlify.toml`: carpeta publicada `web`, sin comando de build. Cada push a `main` publica la web.
+   Comprueba que la web muestra las jornadas y que
+   `https://<tu-sitio>.netlify.app/historial/resultados.csv` da 404.
 3. **`club.json`**: pon los nombres del club (ver arriba) y, si cambias de club, también
    `<meta name="club">` en `web/index.html`.
-4. **Primera jornada**: lanza el workflow (abajo) y abre la web de Netlify.
+4. **Cada jornada**: copia la URL del índice de la jornada en la web de resultados en directo de la
+   FAM (`…/resultadosDirecto/<id>/index.html`) y lanza `python -m fam <url> --publicar` la víspera
+   (lista de salida) y otra vez al terminar (resultados e historial). Comparte después el enlace de
+   la web o el fichero para WhatsApp.
 
-### Lanzar la extracción desde el móvil
-
-1. Abre la jornada en la web de resultados en directo de la FAM y copia la URL del índice
-   (`…/resultadosDirecto/<id>/index.html`).
-2. En la app de GitHub o en github.com (en el navegador del móvil: *versión de escritorio*):
-   repo → **Actions** → **Extraer jornada** → **Run workflow**.
-3. Pega la URL en *url* y pulsa **Run workflow**.
-4. En 1–3 minutos termina: ejecuta los tests, extrae la jornada, hace un único commit
-   (`Jornada <id>: <nombre> (<estado>)`) si hay cambios y Netlify publica la web.
-   En el resumen de la ejecución aparecen las pruebas omitidas, reparaciones y avisos.
-
-Lánzalo la víspera (lista de salida) y otra vez al terminar la jornada (resultados e historial).
+El workflow **Tests** de GitHub Actions se ejecuta en cada push: pasa los tests y comprueba que `web/`
+no contiene licencias ni historial. Si falla, GitHub avisa por correo.
 
 ## Avisos
 

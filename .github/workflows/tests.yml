@@ -1,0 +1,30 @@
+name: Tests
+
+# La extracción NO se hace aquí: la web de la FAM rechaza (403) las peticiones desde los
+# servidores de GitHub. Se extrae en local con `python -m fam <url> --publicar` y este
+# workflow comprueba cada push: tests y que web/ no contiene licencias ni historial.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Tests (incluye que web/ no contiene licencias ni historial)
+        run: python -m pytest -q

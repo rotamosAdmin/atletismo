@@ -1,4 +1,3 @@
-import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -7,13 +6,11 @@ import pytest
 
 from fam import descarga
 from fam.lector import extraer_jornada
-from fam.salida import escribir_jornada
+from fam.salida import escribir_jornada, problemas_privacidad
 from conftest import URL_14036, ObtenerFixtures
 
 RAIZ = Path(__file__).resolve().parent.parent
 WEB = RAIZ / "web"
-# Licencias FAM: "M12345" o "M-1234567-A-T-s"
-PATRON_LICENCIA = re.compile(r"\bM-?\d{5,7}(?:-[A-Z]-[A-Z]-s)?\b")
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node no está instalado")
@@ -24,16 +21,14 @@ def test_logica_js():
 
 def test_web_sin_licencias_ni_historial():
     """Ningún fichero publicado (web/) contiene licencias ni datos del historial."""
-    for f in WEB.rglob("*"):
-        if not f.is_file():
-            continue
-        assert f.suffix != ".csv", f"{f} parece un fichero de historial"
-        assert "historial" not in f.parts
-        if f.suffix in {".html", ".json", ".js", ".css", ".svg"}:
-            texto = f.read_text(encoding="utf-8")
-            assert not PATRON_LICENCIA.search(texto), f"{f} contiene una licencia"
-            assert '"licencia"' not in texto, f"{f} contiene el campo licencia"
-            assert "id_atleta" not in texto, f"{f} contiene datos del historial"
+    assert problemas_privacidad(WEB) == []
+
+
+def test_detecta_licencia_e_historial(tmp_path):
+    (tmp_path / "jornadas").mkdir()
+    (tmp_path / "jornadas" / "1.json").write_text('{"nombre": "X", "lic": "M-9000045-A-T-s"}', encoding="utf-8")
+    (tmp_path / "resultados.csv").write_text("id_atleta;nombre\n", encoding="utf-8")
+    assert len(problemas_privacidad(tmp_path)) == 2
 
 
 def test_fichero_compartible(tmp_path):

@@ -1,8 +1,30 @@
 """Escritura de los datos públicos de la web (sin licencias ni historial)."""
 
 import json
+import re
 from datetime import datetime
 from pathlib import Path
+
+# Licencias FAM: "M12345" o "M-1234567-A-T-s"
+PATRON_LICENCIA = re.compile(r"\bM-?\d{5,7}(?:-[A-Z]-[A-Z]-s)?\b")
+
+
+def problemas_privacidad(dir_web):
+    """Lista de problemas si algún fichero publicado contiene licencias o datos del historial."""
+    problemas = []
+    for f in sorted(Path(dir_web).rglob("*")):
+        if not f.is_file():
+            continue
+        if f.suffix == ".csv" or "historial" in f.parts:
+            problemas.append(f"{f}: parece un fichero del historial")
+            continue
+        if f.suffix in {".html", ".json", ".js", ".css", ".svg"}:
+            texto = f.read_text(encoding="utf-8")
+            if PATRON_LICENCIA.search(texto) or '"licencia"' in texto:
+                problemas.append(f"{f}: contiene una licencia")
+            if "id_atleta" in texto:
+                problemas.append(f"{f}: contiene datos del historial")
+    return problemas
 
 CAMPOS_ATLETA_PUBLICOS = (
     "orden", "calle", "dorsal", "nombre", "categoria", "nacimiento",

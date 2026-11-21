@@ -42,13 +42,13 @@
 
 ## 5. Automatización y publicación
 
-- [ ] 5.1 Crear `.github/workflows/extraer-jornada.yml` (`workflow_dispatch` con input `url`, `concurrency`, `contents: write`, que ejecuta los tests y la extracción y hace un único commit solo si hay cambios), y verificar lanzándolo desde GitHub con la jornada 14036
+- [ ] 5.1 Añadir `python -m fam <url> --publicar` (comprobación de privacidad de `web/`, commit único solo si hay cambios y push) y el workflow `.github/workflows/tests.yml` (tests en cada push), y verificar publicando la jornada 14036 y que el workflow pasa en GitHub
 - [ ] 5.2 Conectar Netlify al repo privado con `web/` como carpeta publicada y sin build, y verificar que la URL publicada muestra la jornada y que `historial/resultados.csv` no es accesible
-- [ ] 5.3 Documentar en `README.md` la puesta en marcha (repo, Netlify, `club.json`) y cómo lanzar el workflow desde el móvil, y verificar siguiendo los pasos
+- [ ] 5.3 Documentar en `README.md` la puesta en marcha (repo, Netlify, `club.json`) y cómo publicar una jornada desde el ordenador, y verificar siguiendo los pasos
 
 ## 6. Verificación de extremo a extremo
 
-- [ ] 6.1 Con una jornada real: lanzar el workflow antes de la jornada, abrir la web en el móvil, desactivar la conexión y comprobar que se consulta; después, relanzar con la misma URL al terminar y comprobar que la web muestra los resultados y que el historial recibe las filas del club sin duplicados
+- [ ] 6.1 Con una jornada real: publicarla con `--publicar` antes de la jornada, abrir la web en el móvil, desactivar la conexión y comprobar que se consulta; después, relanzar con la misma URL al terminar y comprobar que la web muestra los resultados y que el historial recibe las filas del club sin duplicados
 - [x] 6.2 Probar el lector con al menos dos jornadas más de distinto tipo (con carreras con calles y, si es posible, relevos o varias fases), y verificar que las pruebas que no se pueden leer aparecen en `omitidas` sin romper la ejecución
 
 ## Workflow follow-up

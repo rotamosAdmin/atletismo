@@ -30,11 +30,11 @@ Restricciones que condicionan el diseño:
 ### 1. Arquitectura: script + ficheros en git + web estática
 
 ```
- GitHub (repo privado)
- +-------------------------------------------------------------+
- | Actions "Extraer jornada" (workflow_dispatch, input: url)    |
- |   -> python -m fam <url>                                     |
- |   -> commit único con web/ e historial/ -> push              |
+ PC con conexión normal: python -m fam <url> --publicar
+   -> extrae, comprueba privacidad de web/, commit único -> push
+            |
+            v
+ GitHub (repo privado)        Actions "Tests" en cada push
  +-------------------------------------------------------------+
  | fam/          lector + generador (Python)                    |
  | web/          <- carpeta publicada por Netlify               |
@@ -55,14 +55,14 @@ Restricciones que condicionan el diseño:
   - Un servidor o función con proxy: añade una pieza que mantener y queda expuesta a los mismos bloqueos.
   - Cloudflare Pages + Access: sufre los bloqueos de LaLiga.
   - GitHub Pages: obliga a que el repo sea público, y el historial debe ser privado.
-- **Git como almacén:** los datos son pequeños (decenas de KB por jornada), quedan versionados y son gratis. Para lanzar la extracción basta un botón en GitHub, también desde el móvil.
+- **Git como almacén:** los datos son pequeños (decenas de KB por jornada), quedan versionados y son gratis. Para publicar basta un comando en el ordenador de casa.
 - **La privacidad del historial depende de una sola regla:** Netlify publica únicamente `web/` y el historial vive fuera de esa carpeta.
 
 ### 2. Lector en Python con requests + BeautifulSoup
 
 - Se identifican las columnas **por el texto de la cabecera** y no por su posición. Así una misma lógica cubre "Calle" y "Orden", y aguanta columnas añadidas o quitadas.
 - Nombre y licencia, y categoría y fecha de nacimiento, se separan usando el `<small>` de cada celda.
-- Si `fam-template-version` es distinta de 2, se emite un aviso visible en el log de Actions, pero se intenta leer igualmente.
+- Si `fam-template-version` es distinta de 2, se emite un aviso visible en la salida del comando, pero se intenta leer igualmente.
 - Los caracteres rotos se reparan al leer, antes de normalizar o guardar nada, para que la web, el buscador y el `id_atleta` del historial usen el nombre ya corregido. La única regla es `��` entre dos vocales → "ñ" (p. ej. "Carre��o", "Mu��oz", "Pe��a"). No se adivina más, porque una vocal acentuada rota ("Mar��a" → "María") no se puede distinguir con seguridad de otros caracteres.
 - Las peticiones van una a una, con una pequeña pausa y un User-Agent genérico, para no saturar la web de la FAM.
 - Cada prueba se procesa por separado. Un fallo en una se registra y no detiene las demás (spec: tolerancia a pruebas no reconocidas).
@@ -100,12 +100,13 @@ Restricciones que condicionan el diseño:
 - Solo se registran los atletas cuyo club coincide, tras normalizar, con alguno de los nombres de `club.json`, y solo las pruebas que tengan resultado.
 - *Alternativa:* un JSON por atleta. Se descarta porque es más difícil de abrir en Excel y no aporta nada para el uso previsto.
 
-### 6. GitHub Actions
+### 6. Ejecución en local y publicación (revisado tras la primera prueba)
 
-- Se lanza con `workflow_dispatch` y un input `url` obligatorio, que se valida contra el patrón `resultadosDirecto/<id>/index.html`.
-- `concurrency` serializa las ejecuciones para que dos lanzamientos seguidos no choquen al hacer push.
-- Se hace **un solo commit por ejecución**, con mensaje `Jornada <id>: <nombre> (<estado>)`, y solo si hay cambios. Así hay un solo despliegue en Netlify por ejecución.
-- El job tiene permiso `contents: write` y usa el `GITHUB_TOKEN`, sin secretos adicionales.
+- **La extracción no puede correr en GitHub Actions:** la web de la FAM (detrás de Cloudflare) responde 403 a las peticiones desde los servidores de GitHub; desde una conexión doméstica funciona. No se intenta esquivar el bloqueo.
+- Se lanza en local con `python -m fam <url> --publicar`. La URL se valida contra el patrón `resultadosDirecto/<id>/index.html`.
+- Con `--publicar` se comprueba que `web/` no contiene licencias ni historial y se hace **un solo commit por ejecución**, con mensaje `Jornada <id>: <nombre> (<estado>)`, solo si hay cambios, y `git push`. Así hay un solo despliegue en Netlify por ejecución.
+- GitHub Actions queda como workflow **Tests** en cada push (tests + comprobación de privacidad de `web/`), con permiso de solo lectura.
+- *Alternativas para más adelante:* runner propio de GitHub en un equipo de casa (permite lanzar desde el móvil, pero ese equipo debe estar encendido) o Termux en Android.
 
 ### 7. Pruebas
 
@@ -114,7 +115,7 @@ Restricciones que condicionan el diseño:
 ## Risks / Trade-offs
 
 - **La FAM cambia la plantilla** → el lector falla. *Mitigación:* aviso por `fam-template-version`, detección de columnas por cabecera, pruebas con ejemplos reales y omisión controlada de pruebas.
-- **Bloqueos de LaLiga en Netlify** → web inaccesible a ratos el día de la jornada. *Mitigación:* funcionamiento sin conexión y fichero único por WhatsApp. La extracción corre en GitHub, fuera de España, y no le afecta.
+- **Bloqueos de LaLiga en Netlify** → web inaccesible a ratos el día de la jornada. *Mitigación:* funcionamiento sin conexión y fichero único por WhatsApp. La extracción se lanza normalmente la víspera y al terminar, fuera de las horas de partido.
 - **Límites del plan gratuito de Netlify** (con los planes por créditos, unos ~20 despliegues de producción al mes) → *Mitigación:* un solo commit por ejecución, normalmente dos ejecuciones por jornada. Si se quedara corto, se pueden desactivar los despliegues automáticos para los cambios que no toquen `web/`.
 - **Web pública con datos de menores** → solo contiene lo que la FAM ya publica, sin licencias ni historial. *Contrapartida asumida:* cualquiera que tenga la URL puede verla.
 - **Homónimos con la misma fecha de nacimiento en el historial** → es extremadamente improbable dentro de un mismo club, así que se acepta.
@@ -126,5 +127,5 @@ No aplica, porque es un proyecto nuevo. Puesta en marcha:
 1. Crear el repo privado en GitHub y subir el código.
 2. Conectar Netlify al repo con `web/` como carpeta publicada y sin comando de build.
 3. Rellenar `club.json` con "Atletismo Moralzarzal" (nombre con el que figura en la FAM, comprobado en la jornada 14035).
-4. Lanzar la extracción con una jornada real y comprobar la web.
+4. Lanzar `python -m fam <url> --publicar` con una jornada real y comprobar la web.
 

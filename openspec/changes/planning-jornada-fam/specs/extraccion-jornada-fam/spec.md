@@ -7,11 +7,15 @@ Convertir una jornada publicada en la web de resultados en directo de la Federac
 ## ADDED Requirements
 
 ### Requirement: Lanzamiento a partir de la URL de la jornada
-El sistema MUST aceptar como única entrada la URL del índice de una jornada (`.../resultadosDirecto/<id>/index.html`) y MUST poder lanzarse bajo demanda sin necesidad de un ordenador personal encendido.
+El sistema MUST aceptar como única entrada la URL del índice de una jornada (`.../resultadosDirecto/<id>/index.html`) y MUST poder lanzarse bajo demanda con un único comando desde un ordenador con conexión a la web de la FAM, publicando el resultado sin más pasos manuales.
 
 #### Scenario: Lanzamiento con URL válida
 - **WHEN** se lanza la extracción con la URL `https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14036/index.html`
 - **THEN** se generan los datos de la jornada 14036 y quedan disponibles para la web de consulta
+
+#### Scenario: Publicación
+- **WHEN** se lanza la extracción indicando que se publique
+- **THEN** se hace un único commit con los datos de la web y el historial, solo si hay cambios, y se sube al repositorio para que la web se actualice
 
 #### Scenario: URL no válida
 - **WHEN** se lanza la extracción con una URL que no corresponde a un índice de resultados en directo de la FAM
