@@ -14,7 +14,7 @@
 ## 3. Comprobación y publicación
 
 - [x] 3.1 Ejecutar `python -m pytest` (incluye los tests de Node) en verde, y verificar con `grep -rni "no oficial" web README.md` que ya no queda el aviso en el código ni en `web/descargas/`.
-- [ ] 3.2 Hacer commit de `web/manifest.json` y `README.md` y subir; verificar que Vercel despliega (`gh api repos/oianer/atletismo/commits/<sha>/statuses`) y que `https://atletismofam.vercel.app/manifest.json` ya no contiene «no oficial».
+- [x] 3.2 Hacer commit de `web/manifest.json` y `README.md` y subir; verificar que Vercel despliega (`gh api repos/oianer/atletismo/commits/<sha>/statuses`) y que `https://atletismofam.vercel.app/manifest.json` ya no contiene «no oficial».
 
 ## Workflow follow-up
 
