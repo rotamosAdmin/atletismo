@@ -25,11 +25,11 @@
 
 ## 5. Purga inicial del repo y limpieza externa
 
-- [ ] 5.1 Crear una copia de seguridad del repo (`git bundle create` fuera de la carpeta del proyecto) y, en una copia de trabajo, ejecutar `git filter-repo` para eliminar `historial/` y `tests/fixtures/` (versiones antiguas) de todo el historial, y también `web/jornadas/` y `web/descargas/` si ya se aplicó `alcance-club-configurable` (sus versiones con todos los clubes), y sustituir los nombres reales con la misma tabla (`--replace-text`); verificar en esa copia que `git log --all -p` no contiene nombres reales ni `historial/resultados.csv`.
-- [ ] 5.2 Subir la copia purgada a `origin` con `--force-with-lease` y borrar la rama remota y la local `migrar-hosting-vercel`; verificar que `git ls-remote origin` solo muestra `main` y que un clon nuevo no contiene nombres reales en ningún commit. **Pide confirmación antes de este paso: es irreversible.**
-- [ ] 5.3 Solicitar a GitHub Support la recolección de objetos huérfanos y la eliminación de vistas en caché del repo `oianer/atletismo`; verificar guardando la confirmación del ticket (no es automatizable).
-- [ ] 5.4 En Vercel, borrar los despliegues anteriores a la purga, comprobar si el plan permite acortar su retención y aplicarlo; verificar en el panel del proyecto que solo queda el despliegue de producción vigente y que `https://atletismofam.vercel.app` sigue sirviendo las jornadas.
-- [ ] 5.5 Destruir la copia de seguridad y la tabla real → ficticio una vez comprobado todo lo anterior; verificar que no quedan en el equipo.
+- [x] 5.1 Crear una copia de seguridad del repo (`git bundle create` fuera de la carpeta del proyecto) y, en una copia de trabajo, ejecutar `git filter-repo` para eliminar `historial/` y `tests/fixtures/` (versiones antiguas) de todo el historial, y también `web/jornadas/` y `web/descargas/` si ya se aplicó `alcance-club-configurable` (sus versiones con todos los clubes), y sustituir los nombres reales con la misma tabla (`--replace-text`); verificar en esa copia que `git log --all -p` no contiene nombres reales ni `historial/resultados.csv`.
+- [x] 5.2 Subir la copia purgada a `origin` con `--force-with-lease` y borrar la rama remota y la local `migrar-hosting-vercel`; verificar que `git ls-remote origin` solo muestra `main` y que un clon nuevo no contiene nombres reales en ningún commit. **Pide confirmación antes de este paso: es irreversible.**
+- [x] 5.3 Solicitar a GitHub Support la recolección de objetos huérfanos y la eliminación de vistas en caché del repo `oianer/atletismo`; verificar guardando la confirmación del ticket (no es automatizable).
+- [x] 5.4 En Vercel, borrar los despliegues anteriores a la purga, comprobar si el plan permite acortar su retención y aplicarlo; verificar en el panel del proyecto que solo queda el despliegue de producción vigente y que `https://atletismofam.vercel.app` sigue sirviendo las jornadas.
+- [x] 5.5 Destruir la copia de seguridad y la tabla real → ficticio una vez comprobado todo lo anterior; verificar que no quedan en el equipo.
 
 ## 6. Verificación final
 
