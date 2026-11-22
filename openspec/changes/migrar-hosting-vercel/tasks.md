@@ -10,7 +10,7 @@
 
 - [x] 2.1 Comprobar con `curl -I` las cabeceras de `/`, `/sw.js` y `/jornadas/<id>.json` (noindex en todas; no-cache en `sw.js` y `/jornadas/*`).
 - [x] 2.2 Comprobar que una ruta inexistente muestra `404.html` con estado 404 y que `/historial/resultados.csv` y `/avisos.json` dan 404.
-- [ ] 2.3 Abrir la URL en una ventana privada y verificar que no pide iniciar sesión (si lo pide, desactivar la protección de despliegues para producción) y que el service worker se registra y la web funciona sin conexión tras la primera visita.
+- [x] 2.3 Abrir la URL en una ventana privada y verificar que no pide iniciar sesión (si lo pide, desactivar la protección de despliegues para producción) y que el service worker se registra y la web funciona sin conexión tras la primera visita.
 - [x] 2.4 Ejecutar `pytest` y verificar que pasan los tests, incluida la comprobación de que `web/` no contiene licencias ni historial.
 
 ## 3. Cambio de producción y avisos al usuario
