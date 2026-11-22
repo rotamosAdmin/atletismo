@@ -124,9 +124,13 @@ Si el día de la jornada no hay acceso (p. ej. bloqueos durante los partidos de 
 funcionando con los últimos datos descargados y lo indica en la cabecera. En Android/iPhone se puede
 "Añadir a pantalla de inicio".
 
-**Fichero para WhatsApp**: el botón *Descargar para WhatsApp* baja `descargas/<id>.html`, un único
-fichero con toda la jornada. Quien lo recibe lo abre en el móvil (desde WhatsApp → abrir con el
-navegador) y puede filtrar por club, buscar y cambiar de vista sin conexión.
+**Fichero para WhatsApp**: `descargas/<id>.html` es un único fichero (`jornada-<id>.html`) con toda la
+jornada. En el móvil, si el navegador permite compartir ficheros, el botón verde *Compartir por
+WhatsApp* abre la hoja de compartir del dispositivo con el fichero ya adjunto: se elige WhatsApp (u otra
+aplicación) y se envía sin descargarlo antes. En ordenador, o en un móvil que no permite compartir
+ficheros, el botón *Descargar* baja el fichero (si compartir falla, también se descarga y la web lo
+indica). Quien lo recibe lo abre en el móvil (desde WhatsApp → abrir con el navegador) y puede filtrar
+por club, buscar y cambiar de vista sin conexión; en ese fichero no aparece el botón.
 
 La web solo muestra lo que la FAM ya publica por jornada; no muestra licencias.
 

@@ -5,6 +5,7 @@
   --track:#25272A; --track-soft:#E6E8EC;
   --good:#1E7A4C; --good-soft:#E1F2E8; --warn:#8A5A00; --warn-soft:#FBF0D9;
   --bib:#FFFFFF; --bib-ink:#25272A;
+  --wa:#25D366; --on-wa:#0B2E13;
   --display:"Barlow Condensed","Roboto Condensed","Arial Narrow",sans-serif-condensed,sans-serif;
   --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   color-scheme:light;
@@ -86,7 +87,11 @@ ul.evs .time{font-size:22px}
 .empty{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:24px;text-align:center;color:var(--muted)}
 .omitidas{font-size:13px;color:var(--warn);background:var(--warn-soft);border-radius:10px;padding:10px 14px}
 .share{display:grid;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
-.share .btn{display:block;text-align:center;text-decoration:none;font:600 15px var(--body);background:var(--accent);color:#fff;border-radius:10px;padding:11px}
+/* Mismo botón en dos aspectos: «descargar» (acento de la web) y «compartir» (verde WhatsApp, texto oscuro por contraste). */
+.share .btn{display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;text-decoration:none;font:600 15px var(--body);background:var(--accent);color:#fff;border-radius:10px;padding:11px}
+.share .btn .ic{flex:none;display:none}
+.share .btn[data-modo="descargar"] .ic-dl,.share .btn[data-modo="compartir"] .ic-wa{display:block}
+.share .btn[data-modo="compartir"]{background:var(--wa);color:var(--on-wa)}
 .share p{margin:0;font-size:13px;color:var(--muted)}
 .foot{margin:0;font-size:12px;color:var(--muted);text-align:center}
 .foot a{color:inherit}

@@ -95,3 +95,10 @@ test('Club inicial: solo se aplica el elegido por el usuario, salvo con un únic
   // sin clubes: nada que mostrar
   assert.strictEqual(L.clubInicial([], [undefined, null]), '');
 });
+
+test('Modo del botón: compartir solo si se puede compartir ficheros y el dispositivo es táctil', () => {
+  assert.strictEqual(L.modoBoton(true, true), 'compartir');
+  assert.strictEqual(L.modoBoton(true, false), 'descargar'); // ordenador con la API de compartir
+  assert.strictEqual(L.modoBoton(false, true), 'descargar'); // móvil sin la API
+  assert.strictEqual(L.modoBoton(false, false), 'descargar');
+});

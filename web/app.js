@@ -91,7 +91,10 @@
     return lista.sort((x, y) => x.a.nombre.localeCompare(y.a.nombre, 'es'));
   }
 
-  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, seleccionar, porHora, porAtleta };
+  /** Aspecto del botón del fichero: «compartir» solo si el navegador puede compartir ficheros y el dispositivo es táctil. */
+  const modoBoton = (puedeCompartir, tactil) => (puedeCompartir && tactil ? 'compartir' : 'descargar');
+
+  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, modoBoton, seleccionar, porHora, porAtleta };
   if (typeof module !== 'undefined' && module.exports) module.exports = logica;
   if (typeof document === 'undefined') return;
 
@@ -212,8 +215,54 @@
       ? 'Pruebas sin leer (sin atletas publicados todavía o con un formato desconocido); consúltalas en la web de la FAM: ' + om.map(o => o.descripcion || o.evento).join(', ') + '.'
       : '';
     if (INCRUSTADA) $('share').hidden = true;
-    else $('dl').href = 'descargas/' + encodeURIComponent(j.id) + '.html';
+    else prepararFichero(j);
     render();
+  }
+
+  // ---------- Fichero de la jornada: compartir (móvil) o descargar ----------
+  const TEXTOS_BOTON = {
+    compartir: ['Compartir por WhatsApp', 'Se abre la lista de aplicaciones para enviar el fichero de la jornada; funciona sin conexión para quien lo reciba.'],
+    descargar: ['Descargar', 'Un único fichero con toda la jornada que funciona sin conexión.']
+  };
+  let fichero = null;   // File de la jornada abierta, precargado para poder compartirlo sin esperas
+  let pedido = 0;       // descarta precargas de una jornada que ya no es la abierta
+
+  function aplicarModo(modo) {
+    $('dl').dataset.modo = modo;
+    $('dl-txt').textContent = TEXTOS_BOTON[modo][0];
+    $('dl-ayuda').textContent = TEXTOS_BOTON[modo][1];
+  }
+  const esTactil = () => !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const puedeCompartir = f => { try { return !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) { return false; } };
+
+  /** Deja el botón como «Descargar» (enlace normal) y, si se puede, lo pasa a «Compartir» al tener el fichero. */
+  async function prepararFichero(j) {
+    const mio = ++pedido, nombre = 'jornada-' + j.id + '.html', url = 'descargas/' + encodeURIComponent(j.id) + '.html';
+    fichero = null;
+    $('dl').href = url;
+    $('dl').download = nombre;
+    aplicarModo('descargar');
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(url + ': ' + r.status);
+      const f = new File([await r.blob()], nombre, { type: 'text/html' });
+      if (mio !== pedido) return;
+      fichero = f;
+      aplicarModo(modoBoton(puedeCompartir(f), esTactil()));
+    } catch (e) { /* sin fichero precargado: queda «Descargar» */ }
+  }
+
+  async function compartirFichero(e) {
+    if ($('dl').dataset.modo !== 'compartir' || !fichero) return;   // modo descargar: el enlace descarga solo
+    e.preventDefault();
+    try {
+      await navigator.share({ files: [fichero], title: st.jornada.nombre });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;                 // la persona cerró la hoja de compartir
+      aplicarModo('descargar');
+      $('dl').click();
+      $('dl-ayuda').textContent = 'No se ha podido compartir: se ha descargado el fichero para que lo envíes a mano.';
+    }
   }
 
   async function cargarJson(url) {
@@ -260,6 +309,7 @@
   }
   function estadoRed() { $('j-offline').hidden = navigator.onLine !== false; }
 
+  $('dl').addEventListener('click', compartirFichero);
   $('jornada').addEventListener('change', e => abrirJornada(e.target.value, { club: st.club }));
   $('club').addEventListener('change', e => { st.club = e.target.value; if (st.club) guardar('club', st.club); st.q = ''; $('q').value = ''; render(); });
   $('q').addEventListener('input', e => { st.q = e.target.value; render(); });
