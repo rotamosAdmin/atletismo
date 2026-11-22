@@ -133,8 +133,11 @@ carga al 80 % con la aplicación del fabricante. No se automatiza.
 2. Crear el usuario limitado, la deploy key y el remoto SSH del clon; fijar `user.name`/`user.email` del
    clon.
 3. Instalar el runner como servicio con la etiqueta `publicador`.
-4. Añadir `publicar.yml` y probarlo con «simular avisos» sobre una jornada ya publicada (ej. 14041): sin
-   cambios no se hace commit y no se envía nada.
+4. Añadir `publicar.yml` y probarlo con «simular avisos» sobre una jornada ya publicada (ej. 14041): no
+   se envía ningún aviso y el único cambio que se publica es la hora de extracción (`extraido_en`).
+   *Relanzar una jornada nunca es un no-op:* cada extracción reescribe `extraido_en` con la hora actual
+   (`fam/lector.py`), así que `--publicar` siempre ve cambios, hace commit y Vercel despliega. Es el
+   comportamiento actual del comando en local; no se cambia aquí.
 5. Probar una publicación real con una jornada nueva y comprobar que se dispara Tests y que Vercel
    despliega.
 6. Configurar la energía del portátil y documentar en el README.

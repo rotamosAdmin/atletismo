@@ -17,7 +17,7 @@
 
 ## 3. Pruebas de extremo a extremo
 
-- [ ] 3.1 Lanzar el workflow desde la app GitHub Mobile con «simular avisos» sobre una jornada ya publicada (p. ej. 14041); verificar que el registro muestra el resumen y «Publicar: sin cambios», que no se crea ningún commit y que no se envía ningún correo.
+- [x] 3.1 Lanzar el workflow desde la app GitHub Mobile con «simular avisos» sobre una jornada ya publicada (p. ej. 14041); verificar que el registro muestra el resumen, que no se envía ningún correo y que lo único que se publica es la hora de extracción (`extraido_en`: cada extracción la reescribe, así que relanzar una jornada nunca da «Publicar: sin cambios»). Verificado con las ejecuciones 45040892699 y 45041142970; la segunda cambió solo `extraido_en` (commit `43a4bf5`).
 - [ ] 3.2 Probar las entradas inválidas: id con letras, id vacío y las dos casillas a la vez; verificar que `comprobar` falla en los tres casos sin que el job `publicar` llegue a empezar y sin cambios en el repo.
 - [ ] 3.3 Lanzar dos ejecuciones seguidas (la segunda mientras la primera sigue en curso); verificar que la segunda falla con el mensaje de «ya hay una publicación en curso» y que la primera termina con normalidad.
 - [ ] 3.4 Publicar una jornada nueva real, con avisos si corresponde; verificar que se crea el commit, que se ejecuta Tests sobre ese push, que Vercel despliega producción y que la web muestra la jornada.
