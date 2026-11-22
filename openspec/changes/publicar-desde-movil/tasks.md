@@ -18,10 +18,10 @@
 ## 3. Pruebas de extremo a extremo
 
 - [x] 3.1 Lanzar el workflow desde la app GitHub Mobile con «simular avisos» sobre una jornada ya publicada (p. ej. 14041); verificar que el registro muestra el resumen, que no se envía ningún correo y que lo único que se publica es la hora de extracción (`extraido_en`: cada extracción la reescribe, así que relanzar una jornada nunca da «Publicar: sin cambios»). Verificado con las ejecuciones 45040892699 y 45041142970; la segunda cambió solo `extraido_en` (commit `43a4bf5`).
-- [ ] 3.2 Probar las entradas inválidas: id con letras, id vacío y las dos casillas a la vez; verificar que `comprobar` falla en los tres casos sin que el job `publicar` llegue a empezar y sin cambios en el repo.
-- [ ] 3.3 Lanzar dos ejecuciones seguidas (la segunda mientras la primera sigue en curso); verificar que la segunda falla con el mensaje de «ya hay una publicación en curso» y que la primera termina con normalidad.
+- [x] 3.2 Probar las entradas inválidas: id con letras, id vacío y las dos casillas a la vez; verificar que `comprobar` falla en los tres casos sin que el job `publicar` llegue a empezar y sin cambios en el repo.
+- [x] 3.3 Lanzar dos ejecuciones seguidas (la segunda mientras la primera sigue en curso); verificar que la segunda falla con el mensaje de «ya hay una publicación en curso» y que la primera termina con normalidad.
 - [ ] 3.4 Publicar una jornada nueva real, con avisos si corresponde; verificar que se crea el commit, que se ejecuta Tests sobre ese push, que Vercel despliega producción y que la web muestra la jornada.
-- [ ] 3.5 Con la copia de trabajo en otra rama y con cambios sin guardar, lanzar una publicación desde el móvil; verificar que no sube nada de esa copia y que la publicación usa el código de `main`.
+- [x] 3.5 Con la copia de trabajo en otra rama y con cambios sin guardar, lanzar una publicación desde el móvil; verificar que no sube nada de esa copia y que la publicación usa el código de `main`.
 - [ ] 3.6 Con el portátil apagado o con el servicio del runner detenido, lanzar el workflow; verificar que queda en cola sin publicar, que un segundo lanzamiento falla y que, al volver a arrancar el servicio, la ejecución en cola termina.
 - [ ] 3.7 Revisar el registro de una ejecución con envío o simulación de avisos; verificar que no aparecen credenciales ni claves y que las direcciones de los clubes solo salen en las líneas `Avisos:`.
 - [ ] 3.8 Comprobar que GitHub Mobile envía una notificación cuando termina o falla la ejecución; si no la envía, activarla en los ajustes de notificaciones de la app o anotar en el README cómo mirar el resultado.
