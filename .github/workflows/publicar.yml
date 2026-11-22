@@ -83,7 +83,9 @@ jobs:
     # (ignorados por git). Ruta orientativa: debe coincidir con la del clon (ver README).
     defaults:
       run:
-        shell: powershell
+        # Igual que el shell `powershell` por defecto, pero con la política de ejecución en Bypass solo
+        # para los .ps1 temporales del runner: en Windows 11 viene en Restricted y el paso falla sin él.
+        shell: 'powershell -ExecutionPolicy Bypass -NoProfile -command ". ''{0}''"'
         working-directory: C:\publicador
     env:
       PYTHONUTF8: "1"
