@@ -1,6 +1,6 @@
 # Planning de jornada FAM
 
-Web no oficial del club para ver, desde el móvil, en qué pruebas, grupos/series y a qué hora compiten
+Web para ver, desde el móvil, en qué pruebas, grupos/series y a qué hora compiten
 los atletas de un club en una jornada de la Federación de Atletismo de Madrid (FAM), con su marca de
 partida (MI) y, cuando la jornada termina, su resultado y puesto.
 
@@ -292,6 +292,6 @@ no contiene licencias. Si falla, GitHub avisa por correo.
 
 ## Avisos
 
-Web no oficial. Los datos proceden de los resultados en directo de
+Los datos proceden de los resultados en directo de
 [atletismomadrid.com](https://www.atletismomadrid.com/); no se usa su logotipo. La web es pública para
 quien tenga la URL: solo contiene lo que la FAM publica en cada jornada, sin licencias.

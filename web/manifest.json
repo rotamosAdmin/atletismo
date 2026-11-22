@@ -1,7 +1,7 @@
 {
   "name": "Planning de jornada",
   "short_name": "Planning",
-  "description": "Pruebas, grupos, horas y marcas de los atletas del club en las jornadas de la FAM (web no oficial).",
+  "description": "Pruebas, grupos, horas y marcas de los atletas de un club en las jornadas de la FAM.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

@@ -71,8 +71,8 @@ los botones.
 **6. Aviso accesible y discreto.**
 Una franja con `role="region"` y `aria-label` al final de la cabecera/contenido, no fija sobre el
 contenido, con los colores y el modo oscuro ya definidos en `style.css`, sin animaciones. Se mantiene
-legible a 360 px, sin desplazamiento horizontal (requisito «Uso desde el móvil»). El texto menciona
-que es una web no oficial del club solo si hace falta; no se añaden logotipos.
+legible a 360 px, sin desplazamiento horizontal (requisito «Uso desde el móvil»). No se añaden
+logotipos.
 
 ## Risks / Trade-offs
 
