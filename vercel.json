@@ -5,7 +5,7 @@
   "installCommand": "",
   "outputDirectory": "web",
   "cleanUrls": false,
-  "ignoreCommand": "git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- web",
+  "ignoreCommand": "test -n \"$VERCEL_GIT_PREVIOUS_SHA\" && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- web || exit 1",
   "headers": [
     {
       "source": "/(.*)",
