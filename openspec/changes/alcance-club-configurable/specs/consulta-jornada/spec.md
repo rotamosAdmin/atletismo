@@ -33,4 +33,4 @@ La web MUST NOT preseleccionar ningún club por su cuenta, porque puede usarla m
 
 #### Scenario: Jornada con un único club
 - **WHEN** se abre una jornada cuyos datos contienen un solo club, sin haber elegido club en ese dispositivo ni en el enlace
-- **THEN** el selector muestra ese club y se listan sus pruebas, sin pedir que se elija
+- **THEN** el selector muestra ese club y se listan sus pruebas, sin pedir que se elija y sin ofrecer la opción "Elige un club…" (que solo aparece cuando hay varios clubes)

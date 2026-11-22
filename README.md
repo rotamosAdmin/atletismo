@@ -11,7 +11,7 @@ Tu PC                                   GitHub (repo privado)            Vercel
   fam/        lector + generador (Python)
   web/        web estática publicada  ◀── jornadas/<id>.json, descargas/<id>.html
   historial/  resultados.csv (privado, NO se publica)
-  club.json   nombres del club propio
+  club.json   nombres del club propio y alcance de lo que se publica
   avisos.json clubes que reciben el aviso por correo (privado, NO se publica)
 ```
 
@@ -83,7 +83,7 @@ Tests: `python -m pytest` (incluye los tests de la lógica de la web si está in
    en las que participa, con su grupo o serie y la hora, y solo los atletas de ese club: dorsal,
    nombre, categoría, orden o calle y MI.
 3. **Buscar atleta**: escribe parte del nombre (da igual acentos y mayúsculas, p. ej. `tono pogaze`) o el
-   dorsal exacto (`144`). Busca en todos los clubes.
+   dorsal exacto (`144`). Busca en todos los clubes publicados (con `"alcance": "club"`, solo el propio).
 4. **Por hora / Por atleta**: la vista por atleta junta todas las pruebas de cada atleta, ordenadas por hora.
 5. Con la jornada terminada se ven el **resultado** y el **puesto** junto a la MI. DNS, DNF, DQ y NM se
    muestran tal cual. La etiqueta **Mejora MI** indica que el resultado supera la MI (tiempo menor en
@@ -141,14 +141,38 @@ prueba finalizada.
 {
   "nombres": [
     "Atletismo Moralzarzal"
-  ]
+  ],
+  "alcance": "club"
 }
 ```
 
-Lista de nombres con los que el club puede figurar en la FAM. Se comparan sin distinguir mayúsculas,
-acentos ni puntuación (`ATLETISMO MORALZARZAL` coincide con `Atletismo Moralzarzal`), pero una
-abreviatura distinta, como `At. Moralzarzal`, hay que añadirla como otro nombre. El nombre por defecto
-del selector de club de la web está en `web/index.html` (`<meta name="club" …>`).
+**`nombres`**: lista de nombres con los que el club puede figurar en la FAM. Se comparan sin distinguir
+mayúsculas, acentos ni puntuación (`ATLETISMO MORALZARZAL` coincide con `Atletismo Moralzarzal`), pero
+una abreviatura distinta, como `At. Moralzarzal`, hay que añadirla como otro nombre. El nombre por
+defecto del selector de club de la web está en `web/index.html` (`<meta name="club" …>`).
+
+**`alcance`**: qué atletas se publican (web, fichero compartible y repo). Tiene dos valores:
+
+- `"club"`: solo los atletas del club propio (los de `nombres`). Los atletas de otros clubes **no se
+  publican ni se guardan**: no aparecen en `web/jornadas/<id>.json` ni en `web/descargas/<id>.html`, y
+  desaparecen también las pruebas y grupos en los que no queda ningún atleta del club. En la web, el
+  selector de club solo contiene el club propio (que se muestra directamente) y la búsqueda por nombre
+  o dorsal solo encuentra a sus atletas. El estado de la jornada («Lista de salida», «En curso»,
+  «Finalizada») se sigue calculando con todas las pruebas de la jornada. Si el club no participa en la
+  jornada, no se publica nada de ella y se muestra un `AVISO`. Requiere al menos un nombre en `nombres`.
+- `"todos"`: los atletas de todos los clubes de la jornada.
+
+Si no se indica `alcance`, vale `"todos"` (el comportamiento de antes). Un valor desconocido, o `"club"`
+sin nombres, detiene la extracción con un error antes de leer la FAM y sin modificar ningún dato. Pasar
+de `"club"` a `"todos"` y volver a extraer publica de nuevo a todos los clubes.
+
+El alcance no afecta al [aviso por correo](#aviso-por-correo-a-los-clubes) (usa siempre la jornada
+completa, que no se publica) ni al historial (solo guarda al club propio).
+
+**Antes de publicar con `"club"`, revisa los `AVISO: el club … se parece al configurado`**: si la FAM
+escribe el club de otra forma (`At. Moralzarzal`), sus atletas no coinciden y desaparecerían de la web
+hasta que añadas esa forma a `nombres`. El resumen indica cuántas pruebas y atletas se han publicado
+frente a los leídos (`Publicado (alcance club): 8 de 18 pruebas, 25 de 181 atletas`).
 
 ## Aviso por correo a los clubes
 

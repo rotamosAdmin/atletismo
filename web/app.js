@@ -43,6 +43,17 @@
 
   const clubesDe = filas => [...new Set(filas.map(f => f.a.club).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'es'));
 
+  /**
+   * Club con el que se abre una jornada. Solo se aplica un club que eligió el usuario (el del enlace o
+   * el recordado en el dispositivo) y que participa; la única excepción es una jornada con un solo
+   * club, donde no hay nada que elegir.
+   */
+  function clubInicial(clubes, elegidos) {
+    const elegido = elegidos.find(c => c && clubes.includes(c));
+    if (elegido) return elegido;
+    return clubes.length === 1 ? clubes[0] : '';
+  }
+
   /** Búsqueda por dorsal exacto o por palabras del nombre (sin acentos ni mayúsculas). */
   function seleccionar(filas, { club, q }) {
     const nq = norm(q);
@@ -80,7 +91,7 @@
     return lista.sort((x, y) => x.a.nombre.localeCompare(y.a.nombre, 'es'));
   }
 
-  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, seleccionar, porHora, porAtleta };
+  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, seleccionar, porHora, porAtleta };
   if (typeof module !== 'undefined' && module.exports) module.exports = logica;
   if (typeof document === 'undefined') return;
 
@@ -190,9 +201,9 @@
     if (j.fuente) $('fuente').href = j.fuente;
 
     const clubes = clubesDe(st.filas);
-    // Solo se aplica un club que eligió el usuario: el del enlace o el recordado en este dispositivo.
-    st.club = [pref && pref.club, recuperar('club')].find(c => c && clubes.includes(c)) || '';
-    $('club').innerHTML = `<option value=""${st.club ? '' : ' selected'}>Elige un club…</option>`
+    st.club = clubInicial(clubes, [pref && pref.club, recuperar('club')]);
+    // Con un único club no hay nada que elegir: el selector no lleva la opción «Elige un club…».
+    $('club').innerHTML = (clubes.length === 1 ? '' : `<option value=""${st.club ? '' : ' selected'}>Elige un club…</option>`)
       + clubes.map(c => `<option${c === st.club ? ' selected' : ''}>${esc(c)}</option>`).join('');
 
     const om = j.omitidas || [];

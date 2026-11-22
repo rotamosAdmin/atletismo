@@ -5,6 +5,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from .club import ALCANCE_CLUB
+
 # Licencias FAM: "M12345" o "M-1234567-A-T-s"
 PATRON_LICENCIA = re.compile(r"\bM-?\d{5,7}(?:-[A-Z]-[A-Z]-s)?\b")
 
@@ -52,14 +54,40 @@ def estado_jornada(jornada):
     return "Lista de salida"
 
 
-def datos_publicos(jornada):
-    """Copia de la jornada solo con los campos publicables (nunca la licencia)."""
+def filtrar_por_club(jornada, club):
+    """Copia de la jornada solo con los atletas del club propio, si el alcance es «club».
+
+    Sin grupos ni pruebas vacíos. Con alcance «todos» (o sin club) devuelve la jornada tal cual.
+    La jornada original no se modifica: los avisos por correo siguen usándola completa.
+    """
+    if club is None or club.alcance != ALCANCE_CLUB:
+        return jornada
+    pruebas = []
+    for p in jornada["pruebas"]:
+        grupos = []
+        for g in p["grupos"]:
+            atletas = [a for a in g["atletas"] if club.es_propio(a.get("club", ""))]
+            if atletas:
+                grupos.append({**g, "atletas": atletas})
+        if grupos:
+            pruebas.append({**p, "grupos": grupos})
+    return {**jornada, "pruebas": pruebas}
+
+
+def datos_publicos(jornada, club=None):
+    """Copia de la jornada solo con los campos publicables (nunca la licencia).
+
+    Con alcance «club» solo incluye a los atletas del club propio; el estado se calcula siempre
+    sobre la jornada completa.
+    """
+    estado = estado_jornada(jornada)
+    jornada = {**filtrar_por_club(jornada, club), "omitidas": jornada["omitidas"]}
     return {
         "id": jornada["id"],
         "nombre": jornada["nombre"],
         "lugar": jornada["lugar"],
         "fecha": jornada["fecha"],
-        "estado": estado_jornada(jornada),
+        "estado": estado,
         "extraido_en": jornada["extraido_en"],
         "fuente": jornada.get("url", ""),
         "pruebas": [
@@ -102,10 +130,16 @@ def _clave_orden(entrada):
     return (fecha, int(entrada["id"]) if str(entrada["id"]).isdigit() else 0)
 
 
-def escribir_jornada(jornada, dir_web):
-    """Escribe web/jornadas/<id>.json y actualiza web/jornadas/index.json."""
+def escribir_jornada(jornada, dir_web, club=None):
+    """Escribe web/jornadas/<id>.json y actualiza web/jornadas/index.json.
+
+    Devuelve los datos públicos, o None (sin escribir nada) si con el alcance «club» no queda
+    ninguna prueba del club en la jornada.
+    """
     dir_jornadas = Path(dir_web) / "jornadas"
-    publicos = datos_publicos(jornada)
+    publicos = datos_publicos(jornada, club)
+    if not publicos["pruebas"]:
+        return None
     _escribir_json(dir_jornadas / f"{jornada['id']}.json", publicos)
 
     ruta_indice = dir_jornadas / "index.json"

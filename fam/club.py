@@ -12,17 +12,28 @@ PALABRAS_GENERICAS = {
 }
 
 
+ALCANCE_CLUB = "club"
+ALCANCE_TODOS = "todos"
+ALCANCES = (ALCANCE_CLUB, ALCANCE_TODOS)
+
+
 class Club:
-    def __init__(self, nombres):
+    def __init__(self, nombres, alcance=ALCANCE_TODOS):
+        if alcance not in ALCANCES:
+            raise ValueError(
+                f"club.json: el alcance {alcance!r} no existe; use {' o '.join(repr(a) for a in ALCANCES)}")
+        self.alcance = alcance
         self.nombres = [n for n in nombres if n and n.strip()]
         if not self.nombres:
-            raise ValueError("club.json debe contener al menos un nombre en 'nombres'")
+            raise ValueError("club.json debe contener al menos un nombre en 'nombres'"
+                             + (" (faltan los nombres del club; el alcance 'club' los necesita)"
+                                if alcance == ALCANCE_CLUB else ""))
         self._normalizados = {normalizar_club(n) for n in self.nombres}
 
     @classmethod
     def cargar(cls, ruta):
         datos = json.loads(Path(ruta).read_text(encoding="utf-8-sig"))
-        return cls(datos.get("nombres", []))
+        return cls(datos.get("nombres", []), datos.get("alcance", ALCANCE_TODOS))
 
     def es_propio(self, club):
         return normalizar_club(club) in self._normalizados

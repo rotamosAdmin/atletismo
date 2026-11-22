@@ -662,6 +662,16 @@ def test_sin_avisos_publica_sin_enviar(cli_env):
     assert enviar.mensajes == []
 
 
+def test_alcance_club_no_cambia_los_avisos_a_otros_clubes(cli_env):
+    """Con alcance «club» la web solo lleva al club propio, pero el aviso usa la jornada completa."""
+    raiz, enviar = cli_env
+    (raiz / "club.json").write_text('{"nombres": ["Atletismo Moralzarzal"], "alcance": "club"}', encoding="utf-8")
+    assert _lanzar(raiz, "--publicar") == 0
+    assert [m["To"] for m in enviar.mensajes] == ["sprint@ejemplo.es, otro@ejemplo.es", "valdemoro@ejemplo.es"]
+    assert "Belufenivu Fegebusu Gupuno" in enviar.mensajes[1].get_body(("plain",)).get_content()
+    assert not (raiz / "web" / "jornadas" / "14036.json").exists()  # el club propio no participa
+
+
 def test_sin_publicar_no_se_avisa(cli_env):
     raiz, enviar = cli_env
     assert _lanzar(raiz) == 0

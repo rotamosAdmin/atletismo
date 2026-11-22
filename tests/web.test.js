@@ -77,3 +77,21 @@ test('Vista por atleta: Vunuro Lovuvidita Niden (jornada 14035)', { skip: !hay('
   }));
   assert.strictEqual(pruebas.length, 2);
 });
+
+test('Club inicial: solo se aplica el elegido por el usuario, salvo con un único club', () => {
+  const varios = ['A.D. Sprint', 'Atletismo Moralzarzal'];
+  const uno = ['Atletismo Moralzarzal'];
+  // varios clubes: nada elegido -> sin club; no se preselecciona por cuenta propia
+  assert.strictEqual(L.clubInicial(varios, [undefined, null]), '');
+  assert.strictEqual(L.clubInicial(varios, [undefined, 'Otro club que no participa']), '');
+  // varios clubes: gana el del enlace sobre el recordado
+  assert.strictEqual(L.clubInicial(varios, ['A.D. Sprint', 'Atletismo Moralzarzal']), 'A.D. Sprint');
+  assert.strictEqual(L.clubInicial(varios, [undefined, 'Atletismo Moralzarzal']), 'Atletismo Moralzarzal');
+  assert.strictEqual(L.clubInicial(varios, ['No participa', 'A.D. Sprint']), 'A.D. Sprint');
+  // un solo club: se muestra directamente si no hay elegido válido
+  assert.strictEqual(L.clubInicial(uno, [undefined, null]), 'Atletismo Moralzarzal');
+  assert.strictEqual(L.clubInicial(uno, ['Otro club', undefined]), 'Atletismo Moralzarzal');
+  assert.strictEqual(L.clubInicial(uno, ['Atletismo Moralzarzal', undefined]), 'Atletismo Moralzarzal');
+  // sin clubes: nada que mostrar
+  assert.strictEqual(L.clubInicial([], [undefined, null]), '');
+});

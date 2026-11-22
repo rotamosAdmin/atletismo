@@ -9,7 +9,7 @@ from pathlib import Path
 from . import avisos, descarga, historial
 from .club import Club
 from .lector import Descargador, UrlNoValida, extraer_jornada
-from .salida import escribir_jornada, problemas_privacidad
+from .salida import escribir_jornada, estado_jornada, problemas_privacidad
 
 RAIZ = Path(__file__).resolve().parent.parent
 EN_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -46,6 +46,14 @@ def main(argv=None):
     args = ap.parse_args(argv)
     raiz = Path(args.raiz)
 
+    # La configuración se valida antes de leer la FAM: si no es válida no se hace ni se modifica nada.
+    try:
+        club = Club.cargar(raiz / "club.json")
+    except (OSError, ValueError) as e:
+        print(f"ERROR: configuración del club no válida ({raiz / 'club.json'}): {e}. "
+              "No se modifica ningún dato.", file=sys.stderr)
+        return 2
+
     try:
         jornada = extraer_jornada(args.url, obtener=Descargador(args.pausa), avisar=avisar)
     except UrlNoValida as e:
@@ -60,28 +68,38 @@ def main(argv=None):
         return 1
 
     dir_web = raiz / "web"
-    publicos = escribir_jornada(jornada, dir_web)
-    ruta_descarga = descarga.generar(publicos, dir_web)
+    publicos = escribir_jornada(jornada, dir_web, club)
+    ruta_descarga = descarga.generar(publicos, dir_web) if publicos else None
+    estado = publicos["estado"] if publicos else estado_jornada(jornada)
 
-    club = Club.cargar(raiz / "club.json")
     clubes = {a["club"] for p in jornada["pruebas"] for g in p["grupos"] for a in g["atletas"]}
     propios = sorted(c for c in clubes if club.es_propio(c))
     print(f"Club propio en la jornada: {', '.join(propios) or '(ninguno)'}")
     for c in club.parecidos(clubes):
         avisar(f"AVISO: el club {c!r} se parece al configurado en club.json pero no coincide.")
+    if publicos is None:
+        avisar(f"AVISO: el club no participa en la jornada {jornada['id']} y el alcance es 'club': "
+               "no se publica ningún dato de esta jornada.")
     escritas = historial.actualizar(jornada, club, raiz / "historial" / "resultados.csv")
 
     atletas = sum(len(g["atletas"]) for p in jornada["pruebas"] for g in p["grupos"])
-    print(f"Jornada {jornada['id']}: {jornada['nombre']} ({publicos['estado']}) - {jornada['fecha']}")
+    print(f"Jornada {jornada['id']}: {jornada['nombre']} ({estado}) - {jornada['fecha']}")
     print(f"  Pruebas leídas: {len(jornada['pruebas'])}, omitidas: {len(jornada['omitidas'])}, "
           f"atletas: {atletas}, reparaciones: {len(jornada['reparaciones'])}")
     for o in jornada["omitidas"]:
         print(f"  Omitida {o['evento']} ({o['descripcion']}): {o['motivo']}")
-    print(f"  Web: {dir_web / 'jornadas' / (jornada['id'] + '.json')}")
-    print(f"  Fichero compartible: {ruta_descarga}")
+    if publicos:
+        publicados = sum(len(g["atletas"]) for p in publicos["pruebas"] for g in p["grupos"])
+        print(f"  Publicado (alcance {club.alcance}): {len(publicos['pruebas'])} de {len(jornada['pruebas'])} "
+              f"pruebas, {publicados} de {atletas} atletas")
+        print(f"  Web: {dir_web / 'jornadas' / (jornada['id'] + '.json')}")
+        print(f"  Fichero compartible: {ruta_descarga}")
+    else:
+        print(f"  Publicado (alcance {club.alcance}): nada (0 de {len(jornada['pruebas'])} pruebas, "
+              f"0 de {atletas} atletas)")
     print(f"  Historial: {'sin cambios' if escritas is None else f'{escritas} filas del club'}")
 
-    mensaje = f"Jornada {jornada['id']}: {jornada['nombre']} ({publicos['estado']})"
+    mensaje = f"Jornada {jornada['id']}: {jornada['nombre']} ({estado})"
     _salida_actions(mensaje=mensaje, jornada=jornada["id"])
     codigo = publicar(raiz, mensaje) if args.publicar else 0
     # El aviso va después de publicar y solo si se ha publicado bien (también con "sin cambios").
