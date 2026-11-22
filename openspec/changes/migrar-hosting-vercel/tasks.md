@@ -3,7 +3,7 @@
 ## 1. Configuración de Vercel en el repo
 
 - [x] 1.1 En una rama, crear `vercel.json` con carpeta de salida `web`, sin build y las cabeceras `X-Robots-Tag: noindex, nofollow` (todo) y `Cache-Control: no-cache` (`/sw.js`, `/jornadas/*`); verificar que el JSON es válido y que no se toca `netlify.toml`.
-- [x] 1.2 Añadir `ignoreCommand` para no desplegar si no cambia `web/`; verificar con una simulación local del comando (exit 1 si `web/` cambió entre `HEAD^` y `HEAD`, exit 0 si no).
+- [x] 1.2 Añadir `ignoreCommand` para no desplegar si no cambia `web/`; comparar `web/` contra `$VERCEL_GIT_PREVIOUS_SHA` (último despliegue correcto de la rama) en vez de `HEAD^`, para no saltar pushes de varios commits ni el primer despliegue de una rama; verificar con una simulación local del comando (exit 1 si `web/` cambió desde ese SHA, exit 0 si no, exit ≠ 0 —construir— si el SHA falta o no existe).
 - [ ] 1.3 Importar el repo `oianer/atletismo` en Vercel (plan Hobby, repo privado) y verificar que la vista previa de la rama despliega y muestra las jornadas.
 
 ## 2. Verificación de la vista previa
