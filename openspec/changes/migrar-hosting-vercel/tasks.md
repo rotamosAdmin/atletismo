@@ -17,11 +17,11 @@
 
 - [x] 3.1 Cambiar el mensaje final de `fam/__main__.py` (hoy «Netlify actualizará la web en un par de minutos.») para que no nombre a Netlify; verificar con `pytest` y ejecutando `python -m fam` con `--help` o una jornada de prueba sin publicar.
 - [x] 3.2 Actualizar el README: paso 2 de «Puesta en marcha» (alta en Vercel, sin protección, comprobación de `https://<sitio>.vercel.app/historial/resultados.csv` → 404) y las menciones a Netlify en el diagrama y en la sección de publicación; verificar con `grep -i netlify README.md fam/` que solo quedan menciones intencionadas.
-- [ ] 3.3 Fusionar en `main` y verificar que Vercel despliega producción y que un commit que toca `web/` despliega y otro que solo toca tests no despliega.
+- [x] 3.3 Fusionar en `main` y verificar que Vercel despliega producción y que un commit que toca `web/` despliega y otro que solo toca tests no despliega.
 
 ## 4. Baja de Netlify
 
-- [ ] 4.1 Con la web ya verificada en producción en Vercel (3.3), borrar el sitio en Netlify (*Site configuration → Danger zone → Delete this site*); verificar que `https://<sitio>.netlify.app/` ya no sirve la web y que el sitio no aparece en el panel de Netlify.
+- [x] 4.1 Con la web ya verificada en producción en Vercel (3.3), borrar el sitio en Netlify (*Site configuration → Danger zone → Delete this site*); verificar que `https://<sitio>.netlify.app/` ya no sirve la web y que el sitio no aparece en el panel de Netlify.
 - [ ] 4.2 Solo después de 4.1, eliminar `netlify.toml` en un commit aparte; verificar con `git push` que Vercel despliega solo si procede y que `git ls-files netlify.toml` no devuelve nada.
 - [ ] 4.3 Si la PWA estaba instalada desde la URL de Netlify, desinstalarla e instalarla de nuevo desde la URL de Vercel; verificar que abre la web nueva.
 
