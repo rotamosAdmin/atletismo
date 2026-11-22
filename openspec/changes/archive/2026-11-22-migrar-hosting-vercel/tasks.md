@@ -22,8 +22,8 @@
 ## 4. Baja de Netlify
 
 - [x] 4.1 Con la web ya verificada en producción en Vercel (3.3), borrar el sitio en Netlify (*Site configuration → Danger zone → Delete this site*); verificar que `https://<sitio>.netlify.app/` ya no sirve la web y que el sitio no aparece en el panel de Netlify.
-- [ ] 4.2 Solo después de 4.1, eliminar `netlify.toml` en un commit aparte; verificar con `git push` que Vercel despliega solo si procede y que `git ls-files netlify.toml` no devuelve nada.
-- [ ] 4.3 Si la PWA estaba instalada desde la URL de Netlify, desinstalarla e instalarla de nuevo desde la URL de Vercel; verificar que abre la web nueva.
+- [x] 4.2 Solo después de 4.1, eliminar `netlify.toml` en un commit aparte; verificar con `git push` que Vercel despliega solo si procede y que `git ls-files netlify.toml` no devuelve nada.
+- [x] 4.3 Si la PWA estaba instalada desde la URL de Netlify, desinstalarla e instalarla de nuevo desde la URL de Vercel; verificar que abre la web nueva. (No aplica: la PWA no se había instalado nunca.)
 
 ## Workflow follow-up
 
