@@ -19,8 +19,8 @@ web, así que ahí el botón debe limitarse a descargar y decirlo con claridad.
   hasta ahora.
 - Si compartir falla, la web descarga el fichero y lo indica; si la persona cancela la hoja de
   compartir, no pasa nada.
-- El texto de apoyo del botón se adapta a cada caso, y el fichero tiene un nombre claro
-  (`jornada-<id>.html`) al compartirse o descargarse.
+- Sin texto explicativo debajo del botón (solo el aviso si compartir falla), y el fichero tiene un
+  nombre claro (`jornada-<id>.html`) al compartirse o descargarse.
 - El fichero compartido no cambia de contenido; en él (el recibido por WhatsApp) el botón sigue
   oculto, como ahora.
 

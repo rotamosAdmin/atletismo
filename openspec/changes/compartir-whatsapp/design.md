@@ -72,10 +72,10 @@ no alcanza el contraste mínimo de legibilidad (en torno a 2:1), mientras que el
 Se definen como variables nuevas (`--wa`, `--on-wa`) junto a las demás, con el mismo valor en modo
 claro y oscuro: el verde de marca es reconocible en ambos y tiene contraste suficiente sobre el fondo.
 
-**6. Texto de apoyo adaptado.**
-Debajo del botón: «Se abre la lista de aplicaciones para enviar el fichero de la jornada; funciona sin
-conexión para quien lo reciba» en modo compartir, y «Un único fichero con toda la jornada que funciona
-sin conexión» en modo descarga. En el fichero recibido el bloque entero sigue oculto (`INCRUSTADA`).
+**6. Sin texto explicativo.**
+Debajo del botón no hay texto de apoyo (decisión posterior a la primera versión, que lo tenía): el botón
+se explica por su rótulo y su icono. El párrafo de debajo está oculto y solo se muestra para el aviso de
+descarga cuando compartir falla. En el fichero recibido el bloque entero sigue oculto (`INCRUSTADA`).
 
 ## Risks / Trade-offs
 
