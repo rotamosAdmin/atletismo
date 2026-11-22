@@ -137,11 +137,11 @@ Por cada jornada, el sistema MUST generar un único fichero HTML con todos sus d
 - **THEN** quien lo recibe lo abre en su móvil y puede filtrar por club y buscar atletas sin conexión
 
 ### Requirement: Datos publicados limitados
-La web MUST mostrar solo datos de las jornadas tal como los publica la FAM y MUST NOT mostrar la licencia federativa ni el historial acumulado de resultados.
+La web MUST mostrar solo datos de las jornadas tal como los publica la FAM y MUST NOT mostrar la licencia federativa de los atletas.
 
 #### Scenario: Contenido publicado
 - **WHEN** se inspeccionan los ficheros publicados de la web
-- **THEN** no contienen licencias ni datos del historial de resultados
+- **THEN** no contienen licencias federativas
 
 ### Requirement: Botón de compartir o descargar según el dispositivo
 La web MUST ofrecer el fichero de la jornada con un botón cuyo texto, icono y color dependan del dispositivo: «Compartir por WhatsApp», con el icono de WhatsApp y en verde WhatsApp, en un dispositivo móvil que permita compartir ficheros desde el navegador, y «Descargar», con un icono de descarga y en el color de acento de la web, en cualquier otro.
