@@ -315,8 +315,10 @@ en el portátil de casa, que tiene la conexión residencial que la FAM exige. El
    los avisos que correspondan. El workflow **siempre publica**: no hay simulación pura.
 4. En el registro de la ejecución, el job **comprobar** (en GitHub) valida lo que has escrito y el job
    **publicar** (en el portátil) muestra el mismo resumen que en local (pruebas, atletas, `AVISO:`,
-   «Publicar: …», líneas `Avisos:`). Si la app no te notifica al terminar, abre la ejecución desde la
-   pestaña *Actions*.
+   «Publicar: …», líneas `Avisos:`). GitHub Mobile te avisa al terminar si en
+   `github.com/settings/notifications` → *Actions* tienes **desmarcada** la opción «Send notifications
+   for failed workflows only» (por defecto solo avisa de los fallos). Si no llega nada, abre la
+   ejecución desde la pestaña *Actions*.
 
 Un **segundo lanzamiento falla** («Ya hay una publicación en curso o en cola») si hay otra ejecución sin
 terminar. Si el portátil está apagado, dormido o fuera de casa, el job queda **en cola** y se ejecuta
