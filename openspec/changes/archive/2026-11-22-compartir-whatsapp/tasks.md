@@ -2,7 +2,7 @@
 
 ## 1. Comprobación previa en dispositivos reales
 
-- [ ] 1.1 Con una página de prueba temporal servida por HTTPS (por ejemplo, una vista previa de Vercel, sin desplegar a producción) que llame a `navigator.canShare` y `navigator.share` con un fichero `.html` de `web/descargas/`, comprobar en un Android con Chrome y en un iPhone con Safari que `canShare` da verdadero, que aparece WhatsApp en la hoja de compartir y que el destinatario recibe el fichero y lo abre; anotar el resultado en `design.md`. Si WhatsApp o el navegador rechazan el `.html`, **parar y revisar el plan** antes de seguir.
+- [x] 1.1 Con una página de prueba temporal servida por HTTPS (por ejemplo, una vista previa de Vercel, sin desplegar a producción) que llame a `navigator.canShare` y `navigator.share` con un fichero `.html` de `web/descargas/`, comprobar en un Android con Chrome y en un iPhone con Safari que `canShare` da verdadero, que aparece WhatsApp en la hoja de compartir y que el destinatario recibe el fichero y lo abre; anotar el resultado en `design.md`. Si WhatsApp o el navegador rechazan el `.html`, **parar y revisar el plan** antes de seguir.
 
 ## 2. Lógica y botón
 
@@ -14,7 +14,7 @@
 ## 3. Documentación y publicación
 
 - [x] 3.1 Actualizar el README (sección «Uso de la web», «Fichero para WhatsApp») para explicar que en el móvil el botón abre la hoja de compartir con el fichero adjunto (elegir WhatsApp) y en ordenador descarga; verificar que el texto coincide con 2.3.
-- [ ] 3.2 Ejecutar `python -m pytest` (incluye los tests de Node), volver a extraer y publicar con `--publicar` para regenerar `web/descargas/`, y verificar en un Android y un iPhone reales, sobre `https://atletismofam.vercel.app`, que el botón verde abre la hoja con el fichero adjunto, que WhatsApp lo envía y que quien lo recibe lo abre sin conexión.
+- [x] 3.2 Ejecutar `python -m pytest` (incluye los tests de Node), volver a extraer y publicar con `--publicar` para regenerar `web/descargas/`, y verificar en un Android y un iPhone reales, sobre `https://atletismofam.vercel.app`, que el botón verde abre la hoja con el fichero adjunto, que WhatsApp lo envía y que quien lo recibe lo abre sin conexión.
 
 ## Workflow follow-up
 

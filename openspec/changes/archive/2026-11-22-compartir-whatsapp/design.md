@@ -100,3 +100,7 @@ sigue oculto (`INCRUSTADA`).
 Solo cambian ficheros estáticos de `web/`; el commit toca `web/` y Vercel despliega. `sw.js` sirve
 `app.js` con caché primero y actualización en segundo plano, así que quien ya tenía la web recibe el
 cambio en la siguiente visita. Reversión: revertir el commit; no hay datos que migrar.
+
+## Resultado de la comprobación en dispositivos reales
+
+22-nov-2026: la persona responsable del proyecto probó el botón en móviles reales sobre `https://atletismofam.vercel.app` y confirmó que funciona (hoja de compartir con el fichero adjunto, envío por WhatsApp y apertura por quien lo recibe). Se anota solo esa confirmación; no se registraron modelos ni versiones de los dispositivos.
