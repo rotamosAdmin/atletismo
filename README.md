@@ -2,15 +2,13 @@
 
 Web no oficial del club para ver, desde el móvil, en qué pruebas, grupos/series y a qué hora compiten
 los atletas de un club en una jornada de la Federación de Atletismo de Madrid (FAM), con su marca de
-partida (MI) y, cuando la jornada termina, su resultado y puesto. Además guarda un historial privado
-con los resultados de los atletas del club.
+partida (MI) y, cuando la jornada termina, su resultado y puesto.
 
 ```
 Tu PC                                   GitHub (repo privado)            Vercel
   python -m fam <url> --publicar ─push─▶  Actions "Tests" ─────────▶  publica solo web/
   fam/        lector + generador (Python)
   web/        web estática publicada  ◀── jornadas/<id>.json, descargas/<id>.html
-  historial/  resultados.csv (privado, NO se publica)
   club.json   nombres del club propio y alcance de lo que se publica
   avisos.json clubes que reciben el aviso por correo (privado, NO se publica)
 ```
@@ -33,8 +31,7 @@ La URL es la del índice de la jornada en los resultados en directo de la FAM
 
 - descarga el índice y cada prueba, una a una y con una pausa de 1 s entre peticiones (`--pausa` para cambiarla);
 - escribe `web/jornadas/<id>.json` (sin licencias) y actualiza `web/jornadas/index.json`;
-- genera el fichero compartible `web/descargas/<id>.html`;
-- si hay pruebas finalizadas, añade al historial los resultados de los atletas del club.
+- genera el fichero compartible `web/descargas/<id>.html`.
 
 Para **publicar** en la web, añade `--publicar`:
 
@@ -42,12 +39,13 @@ Para **publicar** en la web, añade `--publicar`:
 python -m fam https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14036/index.html --publicar
 ```
 
-Tras extraer, comprueba que `web/` no contiene licencias ni historial, hace un único commit de `web/` e
-`historial/` (`Jornada <id>: <nombre> (<estado>)`, solo si hay cambios) y `git push`. Vercel publica
+Tras extraer, comprueba que `web/` no contiene licencias, hace un único commit de `web/`
+(`Jornada <id>: <nombre> (<estado>)`, solo si hay cambios) y `git push`, retirando antes las
+jornadas de más de una semana (ver [Retención de datos](#retención-de-datos-solo-la-última-semana)). Vercel publica
 la web en un par de minutos (solo despliega si el commit cambia `web/`).
 
 Se puede lanzar las veces que haga falta: la víspera (lista de salida) y otra vez al terminar
-(resultados e historial). Cada ejecución sustituye los datos anteriores de esa jornada.
+(resultados). Cada ejecución sustituye los datos anteriores de esa jornada.
 
 Si existe `avisos.json`, después de publicar se envían los avisos por correo a los clubes suscritos
 (ver [Aviso por correo a los clubes](#aviso-por-correo-a-los-clubes)). Opciones:
@@ -76,6 +74,35 @@ python -m http.server 8000 --directory web
 
 Tests: `python -m pytest` (incluye los tests de la lógica de la web si está instalado Node.js).
 
+## Retención de datos: solo la última semana
+
+La web y el repo solo conservan las jornadas de la última semana, para no acumular datos de atletas
+(muchos, menores de edad). Al publicar con `--publicar` se retiran las jornadas guardadas cuya fecha
+es **7 o más días anterior** a la de la jornada publicada (su JSON, su fichero compartible y su
+entrada en el índice). Un fin de semana con jornada de sábado y de domingo se conserva entero; las
+jornadas más recientes que la publicada nunca se retiran. Una extracción sin `--publicar` no borra nada.
+
+Como borrar ficheros no limpia los commits anteriores, `--publicar` también elimina esas jornadas de
+**todo el historial de git** (con `git filter-repo`, en un clon temporal) y sube el resultado con un
+`git push --force-with-lease`. Solo si el push sale bien, el repo local descarta también el historial
+antiguo. Consecuencias:
+
+- **Requisito**: `pip install git-filter-repo`. Comprueba que `git filter-repo --version` funciona (la
+  carpeta de scripts de Python debe estar en el `PATH`). Si falta, `--publicar` se detiene sin
+  modificar nada cuando hay jornadas que retirar.
+- `--publicar` se detiene sin modificar nada si hay **cambios sin guardar fuera de `web/`** o si el
+  **remoto tiene commits** que este repo no tiene (trae primero los cambios con
+  `git pull --rebase origin main`).
+- Si falla algo al subir (por ejemplo el remoto cambia mientras tanto), el repo conserva su historial
+  anterior con el commit normal añadido y no se pierde ningún dato nuevo. Vuelve a lanzar `--publicar`:
+  la limpieza del historial pendiente se reintenta aunque las jornadas ya estén retiradas.
+- **Otros ordenadores** con una copia del repo quedan con el historial antiguo y podrían volver a
+  subirlo: tras cada reescritura hay que volver a clonar ahí (o `git fetch && git reset --hard origin/main`).
+- **No mantengas otras ramas ni etiquetas con datos de jornadas**: solo se reescribe `main`.
+- **Vercel** conserva los despliegues anteriores, con los datos ya retirados, accesibles por su URL
+  propia: bórralos en el panel del proyecto (*Deployments*) cuando se retire una jornada.
+- GitHub puede seguir mostrando commits antiguos por su identificador hasta que los recolecte.
+
 ## Uso de la web
 
 1. **Jornada**: el desplegable muestra las jornadas extraídas, la más reciente primero.
@@ -101,41 +128,9 @@ funcionando con los últimos datos descargados y lo indica en la cabecera. En An
 fichero con toda la jornada. Quien lo recibe lo abre en el móvil (desde WhatsApp → abrir con el
 navegador) y puede filtrar por club, buscar y cambiar de vista sin conexión.
 
-La web solo muestra lo que la FAM ya publica por jornada; no muestra licencias ni el historial.
+La web solo muestra lo que la FAM ya publica por jornada; no muestra licencias.
 
-## Historial de resultados
-
-`historial/resultados.csv` es privado (vive fuera de `web/`, así que Vercel no lo publica). Se abre
-directamente con Excel: separador `;`, codificación UTF-8 con BOM, una fila por atleta del club y
-prueba finalizada.
-
-| Columna | Contenido |
-|---|---|
-| `fecha` | fecha del grupo o serie (dd/mm/aaaa) |
-| `temporada` | año natural de la fecha (la temporada empieza el 1 de enero) |
-| `jornada` | id de la jornada en la FAM (p. ej. `14035`) |
-| `jornada_nombre` | nombre de la jornada |
-| `evento` | página de la prueba en la FAM (p. ej. `event13`) |
-| `prueba` | descripción: prueba, categoría y sexo |
-| `grupo` | grupo o serie tal como lo publica la FAM |
-| `id_atleta` | nombre normalizado (sin acentos, minúsculas) + `\|` + fecha de nacimiento |
-| `nombre` | nombre tal como figura en la FAM |
-| `nacimiento` | fecha de nacimiento |
-| `categoria` | categoría (S10, S12…) |
-| `dorsal` | dorsal en esa jornada |
-| `licencia` | licencia federativa (solo aquí, nunca en la web) |
-| `club` | club tal como figura en la FAM |
-| `mi` | marca de partida |
-| `resultado` | resultado; `DNS`, `DNF`, `DQ` y `NM` se guardan tal cual |
-| `puesto` | puesto (vacío si no hay marca) |
-| `intentos` | intentos separados por ` / ` (concursos) |
-
-- `id_atleta` agrupa los resultados del mismo atleta entre jornadas y temporadas aunque cambien su
-  dorsal o licencia, o la FAM escriba el nombre con o sin acentos.
-- Repetir una jornada sustituye sus filas (no hay duplicados). Una jornada sin pruebas finalizadas
-  no modifica el fichero.
-
-### `club.json`
+## Configuración del club (`club.json`)
 
 ```json
 {
@@ -146,7 +141,8 @@ prueba finalizada.
 }
 ```
 
-**`nombres`**: lista de nombres con los que el club puede figurar en la FAM. Se comparan sin distinguir
+**`nombres`**: lista de nombres con los que el club puede figurar en la FAM; sirve para reconocer a
+los atletas del club y para avisar de nombres de club parecidos. Se comparan sin distinguir
 mayúsculas, acentos ni puntuación (`ATLETISMO MORALZARZAL` coincide con `Atletismo Moralzarzal`), pero
 una abreviatura distinta, como `At. Moralzarzal`, hay que añadirla como otro nombre. El nombre por
 defecto del selector de club de la web está en `web/index.html` (`<meta name="club" …>`).
@@ -167,7 +163,7 @@ sin nombres, detiene la extracción con un error antes de leer la FAM y sin modi
 de `"club"` a `"todos"` y volver a extraer publica de nuevo a todos los clubes.
 
 El alcance no afecta al [aviso por correo](#aviso-por-correo-a-los-clubes) (usa siempre la jornada
-completa, que no se publica) ni al historial (solo guarda al club propio).
+completa, que no se publica).
 
 **Antes de publicar con `"club"`, revisa los `AVISO: el club … se parece al configurado`**: si la FAM
 escribe el club de otra forma (`At. Moralzarzal`), sus atletas no coinciden y desaparecerían de la web
@@ -279,20 +275,19 @@ Antes de avisar a un club real, prueba con direcciones propias en `avisos.json`.
    despliega los commits que no cambian `web/`. Cada push a `main` que cambia la web la publica.
    Si al abrirla pide iniciar sesión en Vercel, quita la protección en *Settings → Deployment
    Protection → Vercel Authentication → Disabled* (la web es pública por diseño).
-   Comprueba que la web muestra las jornadas y que
-   `https://<tu-sitio>.vercel.app/historial/resultados.csv` da 404.
+   Comprueba que la web muestra las jornadas.
 3. **`club.json`**: pon los nombres del club (ver arriba) y, si cambias de club, también
    `<meta name="club">` en `web/index.html`.
 4. **Cada jornada**: copia la URL del índice de la jornada en la web de resultados en directo de la
    FAM (`…/resultadosDirecto/<id>/index.html`) y lanza `python -m fam <url> --publicar` la víspera
-   (lista de salida) y otra vez al terminar (resultados e historial). Comparte después el enlace de
+   (lista de salida) y otra vez al terminar (resultados). Comparte después el enlace de
    la web o el fichero para WhatsApp.
 
 El workflow **Tests** de GitHub Actions se ejecuta en cada push: pasa los tests y comprueba que `web/`
-no contiene licencias ni historial. Si falla, GitHub avisa por correo.
+no contiene licencias. Si falla, GitHub avisa por correo.
 
 ## Avisos
 
 Web no oficial. Los datos proceden de los resultados en directo de
 [atletismomadrid.com](https://www.atletismomadrid.com/); no se usa su logotipo. La web es pública para
-quien tenga la URL: solo contiene lo que la FAM publica en cada jornada, sin licencias ni historial.
+quien tenga la URL: solo contiene lo que la FAM publica en cada jornada, sin licencias.

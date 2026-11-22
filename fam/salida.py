@@ -1,8 +1,8 @@
-"""Escritura de los datos públicos de la web (sin licencias ni historial)."""
+"""Escritura de los datos públicos de la web (sin licencias)."""
 
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from .club import ALCANCE_CLUB
@@ -15,7 +15,7 @@ FICHEROS_PRIVADOS = {"avisos.json", "correo.json"}
 
 
 def problemas_privacidad(dir_web):
-    """Lista de problemas si algún fichero publicado contiene licencias o datos del historial."""
+    """Lista de problemas si algún fichero publicado contiene licencias o es un fichero privado."""
     problemas = []
     for f in sorted(Path(dir_web).rglob("*")):
         if not f.is_file():
@@ -23,15 +23,10 @@ def problemas_privacidad(dir_web):
         if f.name in FICHEROS_PRIVADOS:
             problemas.append(f"{f}: fichero privado del aviso por correo")
             continue
-        if f.suffix == ".csv" or "historial" in f.parts:
-            problemas.append(f"{f}: parece un fichero del historial")
-            continue
         if f.suffix in {".html", ".json", ".js", ".css", ".svg"}:
             texto = f.read_text(encoding="utf-8")
             if PATRON_LICENCIA.search(texto) or '"licencia"' in texto:
                 problemas.append(f"{f}: contiene una licencia")
-            if "id_atleta" in texto:
-                problemas.append(f"{f}: contiene datos del historial")
     return problemas
 
 CAMPOS_ATLETA_PUBLICOS = (
@@ -151,3 +146,54 @@ def escribir_jornada(jornada, dir_web, club=None):
     indice.sort(key=_clave_orden, reverse=True)
     _escribir_json(ruta_indice, indice)
     return publicos
+
+
+# --- retención: solo la última semana -----------------------------------------------------------------
+
+DIAS_RETENCION = 7
+
+
+def _fecha(texto):
+    try:
+        return datetime.strptime(texto or "", "%d/%m/%Y")
+    except ValueError:
+        return None
+
+
+def jornadas_a_retirar(dir_web, fecha_publicada, dias=DIAS_RETENCION):
+    """Ids de las jornadas del índice con fecha `dias` o más días anterior a la publicada.
+
+    Las más recientes o dentro del margen se conservan; una entrada sin fecha válida también
+    (no se borra lo que no se sabe datar).
+    """
+    publicada = _fecha(fecha_publicada)
+    ruta_indice = Path(dir_web) / "jornadas" / "index.json"
+    if publicada is None or not ruta_indice.exists():
+        return []
+    limite = publicada - timedelta(days=dias)
+    indice = json.loads(ruta_indice.read_text(encoding="utf-8"))
+    return [str(e["id"]) for e in indice
+            if (f := _fecha(e.get("fecha"))) is not None and f <= limite]
+
+
+def retirar_jornadas(dir_web, ids):
+    """Borra el JSON, el fichero compartible y la entrada del índice de cada jornada.
+
+    Devuelve las rutas de los ficheros retirados, relativas a la carpeta que contiene `web/`
+    (con «/»), para poder eliminarlas también del historial de git.
+    """
+    dir_web = Path(dir_web)
+    ids = {str(i) for i in ids}
+    if not ids:
+        return []
+    retirados = []
+    for i in sorted(ids):
+        for sub, ext in (("jornadas", "json"), ("descargas", "html")):
+            ruta = dir_web / sub / f"{i}.{ext}"
+            retirados.append(f"{dir_web.name}/{sub}/{i}.{ext}")
+            ruta.unlink(missing_ok=True)
+    ruta_indice = dir_web / "jornadas" / "index.json"
+    if ruta_indice.exists():
+        indice = json.loads(ruta_indice.read_text(encoding="utf-8"))
+        _escribir_json(ruta_indice, [e for e in indice if str(e["id"]) not in ids])
+    return retirados

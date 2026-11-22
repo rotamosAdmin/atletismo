@@ -3,7 +3,7 @@ import json
 
 from fam.club import Club
 from fam.lector import extraer_jornada
-from fam.salida import datos_publicos, escribir_jornada
+from fam.salida import datos_publicos, escribir_jornada, jornadas_a_retirar, retirar_jornadas
 from conftest import BASE, URL_14035, URL_14036, ObtenerFixtures, leer_fixture
 
 
@@ -34,8 +34,8 @@ def test_reextraer_sustituye_e_indice_ordenado(tmp_path):
     indice = json.loads((tmp_path / "jornadas" / "index.json").read_text(encoding="utf-8"))
     assert [e["id"] for e in indice] == ["14036", "14035"]
     datos = json.loads((tmp_path / "jornadas" / "14036.json").read_text(encoding="utf-8"))
-    jose = next(a for p in datos["pruebas"] for g in p["grupos"] for a in g["atletas"] if a["dorsal"] == "144")
-    assert jose["resultado"] == "3.10"
+    atleta = next(a for p in datos["pruebas"] for g in p["grupos"] for a in g["atletas"] if a["dorsal"] == "144")
+    assert atleta["resultado"] == "3.10"
 
 
 # --- alcance de los datos publicados -----------------------------------------------------------------
@@ -115,3 +115,58 @@ def test_escribir_jornada_con_alcance_club_no_publica_otros_clubes(tmp_path):
 def test_escribir_jornada_sin_participacion_no_escribe_nada(tmp_path):
     assert escribir_jornada(_extraer(URL_14036), tmp_path, MORALZARZAL) is None
     assert list(tmp_path.iterdir()) == []
+
+
+# --- retención: solo la última semana ----------------------------------------------------------------
+
+def _web_con_jornadas(tmp_path, jornadas):
+    """Una web con jornadas {id: fecha} (JSON y fichero compartible) e índice."""
+    (tmp_path / "jornadas").mkdir(parents=True)
+    (tmp_path / "descargas").mkdir()
+    indice = []
+    for i, fecha in jornadas.items():
+        (tmp_path / "jornadas" / f"{i}.json").write_text("{}", encoding="utf-8")
+        (tmp_path / "descargas" / f"{i}.html").write_text("<html></html>", encoding="utf-8")
+        indice.append({"id": i, "nombre": f"J{i}", "lugar": "", "fecha": fecha, "estado": "Finalizada",
+                       "extraido_en": ""})
+    (tmp_path / "jornadas" / "index.json").write_text(json.dumps(indice), encoding="utf-8")
+    return tmp_path
+
+
+def test_mismo_fin_de_semana_no_se_retira_nada(tmp_path):
+    web = _web_con_jornadas(tmp_path, {"1": "21/11/2026", "2": "22/11/2026"})
+    assert jornadas_a_retirar(web, "22/11/2026") == []
+
+
+def test_semana_siguiente_retira_la_de_7_dias_y_conserva_la_de_6(tmp_path):
+    web = _web_con_jornadas(tmp_path, {"1": "21/11/2026", "2": "22/11/2026"})
+    assert jornadas_a_retirar(web, "28/11/2026") == ["1"]
+
+
+def test_publicar_una_jornada_antigua_conserva_la_posterior(tmp_path):
+    web = _web_con_jornadas(tmp_path, {"1": "21/11/2026", "3": "28/11/2026"})
+    assert jornadas_a_retirar(web, "21/11/2026") == []
+
+
+def test_retirar_borra_ficheros_e_indice(tmp_path):
+    web = _web_con_jornadas(tmp_path, {"1": "21/11/2026", "2": "22/11/2026"})
+    rutas = retirar_jornadas(web, ["1"])
+    assert rutas == [f"{web.name}/jornadas/1.json", f"{web.name}/descargas/1.html"]
+    assert not (web / "jornadas" / "1.json").exists() and not (web / "descargas" / "1.html").exists()
+    assert (web / "jornadas" / "2.json").exists() and (web / "descargas" / "2.html").exists()
+    indice = json.loads((web / "jornadas" / "index.json").read_text(encoding="utf-8"))
+    assert [e["id"] for e in indice] == ["2"]
+
+
+def test_retirar_sin_nada_que_retirar_no_toca_nada(tmp_path):
+    web = _web_con_jornadas(tmp_path, {"1": "21/11/2026"})
+    antes = (web / "jornadas" / "index.json").read_bytes()
+    assert retirar_jornadas(web, []) == []
+    assert (web / "jornadas" / "index.json").read_bytes() == antes
+
+
+def test_sin_indice_o_con_fechas_no_validas_no_se_retira_nada(tmp_path):
+    assert jornadas_a_retirar(tmp_path, "28/11/2026") == []
+    web = _web_con_jornadas(tmp_path / "web", {"1": "sin fecha", "2": "21/11/2026"})
+    assert jornadas_a_retirar(web, "28/11/2026") == ["2"]  # la de fecha no válida se conserva
+    assert jornadas_a_retirar(web, "fecha rara") == []

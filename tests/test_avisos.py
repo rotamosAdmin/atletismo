@@ -597,7 +597,7 @@ def cli_env(raiz, j14036, monkeypatch):
     monkeypatch.setattr(cli.descarga, "generar", lambda publicos, web: web / "descargas" / "x.html")
     enviar = Enviador()
     monkeypatch.setattr(correo, "enviar", enviar)
-    monkeypatch.setattr(cli, "publicar", lambda r, m: 0)
+    monkeypatch.setattr(cli, "publicar", lambda r, m, f=None: 0)
     return raiz, enviar
 
 
@@ -620,7 +620,7 @@ def test_publicar_sin_cambios_tambien_avisa(raiz, j14036, monkeypatch):
     enviar = Enviador()
     monkeypatch.setattr(correo, "enviar", enviar)
 
-    def git_sin_cambios(cmd, cwd=None, check=True):
+    def git_sin_cambios(cmd, cwd=None, check=True, **kw):
         return subprocess.CompletedProcess(cmd, 0)  # "git diff --cached --quiet" -> 0: nada que commitear
     monkeypatch.setattr(cli.subprocess, "run", git_sin_cambios)
     assert _lanzar(raiz, "--publicar") == 0
@@ -634,7 +634,7 @@ def test_fallo_de_git_push_no_envia_nada(raiz, j14036, monkeypatch):
     enviar = Enviador()
     monkeypatch.setattr(correo, "enviar", enviar)
 
-    def git(cmd, cwd=None, check=True):
+    def git(cmd, cwd=None, check=True, **kw):
         if cmd[1] == "diff":
             return subprocess.CompletedProcess(cmd, 1)  # hay cambios
         if cmd[1] == "push":

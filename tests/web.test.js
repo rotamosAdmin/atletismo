@@ -48,10 +48,10 @@ test('Filtro por club y búsquedas (jornada 14036)', { skip: !hay('14036') }, ()
   const claves = grupos.map(g => g.clave);
   assert.deepStrictEqual(claves, [...claves].sort());
 
-  const jose = L.seleccionar(filas, { club: '', q: 'tono pogaze' });
-  assert.ok(jose.some(f => f.a.nombre === 'Tonó Pogaze Geveno'));
-  const d875 = L.seleccionar(filas, { club: '', q: '144' });
-  assert.ok(d875.length >= 1 && d875.every(f => f.a.dorsal === '144'));
+  const porNombre = L.seleccionar(filas, { club: '', q: 'tono pogaze' });
+  assert.ok(porNombre.some(f => f.a.nombre === 'Tonó Pogaze Geveno'));
+  const porDorsal = L.seleccionar(filas, { club: '', q: '144' });
+  assert.ok(porDorsal.length >= 1 && porDorsal.every(f => f.a.dorsal === '144'));
   assert.strictEqual(L.seleccionar(filas, { club: '', q: 'zzzz nadie' }).length, 0);
 
   const clubes = L.clubesDe(filas);
@@ -65,17 +65,17 @@ test('Sin club ni búsqueda no se selecciona nada', { skip: !hay('14036') }, () 
   assert.strictEqual(L.seleccionar(filas, { club: undefined, q: '' }).length, 0);
 });
 
-test('Vista por atleta: Vunuro Lovuvidita Niden (jornada 14035)', { skip: !hay('14035') }, () => {
+test('Vista por atleta: las pruebas de cada atleta salen ordenadas por hora (jornada 14035)', { skip: !hay('14035') }, () => {
   const filas = L.filasDe(jornada('14035'));
   const sel = L.seleccionar(filas, { club: 'Atletismo Moralzarzal', q: '' });
-  const simon = L.porAtleta(sel).find(A => A.a.nombre === 'Vunuro Lovuvidita Niden');
-  assert.ok(simon);
-  const pruebas = simon.filas.map(f => `${f.p.descripcion} (${f.g.nombre})`);
-  assert.deepStrictEqual(pruebas, ['500m Sub 10 Masculino (Serie 2)', 'Longitud Sub 10 Masculino (Grupo D)'].sort((a, b) => {
-    const k = s => simon.filas.find(f => `${f.p.descripcion} (${f.g.nombre})` === s).clave;
-    return k(a).localeCompare(k(b));
-  }));
-  assert.strictEqual(pruebas.length, 2);
+  const atletas = L.porAtleta(sel);
+  const varias = atletas.find(A => A.filas.length >= 2);
+  assert.ok(varias, 'algún atleta del club compite en más de una prueba');
+  const claves = varias.filas.map(f => f.clave);
+  assert.deepStrictEqual(claves, [...claves].sort((a, b) => a.localeCompare(b)));
+  // cada atleta aparece una sola vez, con todas sus filas
+  assert.strictEqual(new Set(atletas.map(A => A.a.nombre)).size, atletas.length);
+  assert.strictEqual(atletas.reduce((n, A) => n + A.filas.length, 0), sel.length);
 });
 
 test('Club inicial: solo se aplica el elegido por el usuario, salvo con un único club', () => {

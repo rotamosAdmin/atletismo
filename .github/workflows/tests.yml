@@ -2,7 +2,7 @@ name: Tests
 
 # La extracción NO se hace aquí: la web de la FAM rechaza (403) las peticiones desde los
 # servidores de GitHub. Se extrae en local con `python -m fam <url> --publicar` y este
-# workflow comprueba cada push: tests y que web/ no contiene licencias ni historial.
+# workflow comprueba cada push: tests y que web/ no contiene licencias.
 on:
   push:
   pull_request:
@@ -24,7 +24,7 @@ jobs:
           cache: pip
 
       - name: Instalar dependencias
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt git-filter-repo
 
-      - name: Tests (incluye que web/ no contiene licencias ni historial)
+      - name: Tests (incluye que web/ no contiene licencias)
         run: python -m pytest -q

@@ -47,38 +47,38 @@ def test_grupos_y_atletas_event14():
     grupos = leer_prueba(leer_fixture("14036_event14.html"))
     assert [g["nombre"] for g in grupos] == [f"Grupo {l}" for l in "ABCDEF"]
     assert (grupos[0]["fecha"], grupos[0]["hora"]) == ("22/11/2026", "10:30")
-    jose = next(a for a in grupos[0]["atletas"] if a["dorsal"] == "144")
-    assert jose["nombre"] == "Tonó Pogaze Geveno"
-    assert jose["licencia"] == "M-9000045-A-T-s"
-    assert jose["orden"] == "9"
-    assert jose["categoria"] == "S10"
-    assert jose["nacimiento"] == "05/10/2017"
-    assert jose["club"] == "A.D. Sprint"
-    assert jose["mi"] == "2.95"
-    assert jose["resultado"] == "" and jose["puesto"] == "" and jose["intentos"] == []
+    atleta = next(a for a in grupos[0]["atletas"] if a["dorsal"] == "144")
+    assert atleta["nombre"] == "Tonó Pogaze Geveno"
+    assert atleta["licencia"] == "M-9000045-A-T-s"
+    assert atleta["orden"] == "9"
+    assert atleta["categoria"] == "S10"
+    assert atleta["nacimiento"] == "05/10/2017"
+    assert atleta["club"] == "A.D. Sprint"
+    assert atleta["mi"] == "2.95"
+    assert atleta["resultado"] == "" and atleta["puesto"] == "" and atleta["intentos"] == []
 
 
 def test_atleta_sin_mi():
     grupos = leer_prueba(leer_fixture("14036_event14.html"))
-    pablo = next(a for g in grupos for a in g["atletas"] if a["dorsal"] == "930")
-    assert pablo["mi"] == ""
+    sin_mi = next(a for g in grupos for a in g["atletas"] if a["dorsal"] == "930")
+    assert sin_mi["mi"] == ""
 
 
 # 2.4 resultados
 def test_resultados_event13_14035():
     atletas = [a for g in leer_prueba(leer_fixture("14035_event13.html")) for a in g["atletas"]]
-    maria = next(a for a in atletas if a["nombre"] == "Vorope Poboti Reselel Di Gamira")
-    assert (maria["resultado"], maria["puesto"], maria["intentos"]) == ("3.43", "1", ["3.40", "3.43"])
-    ines = next(a for a in atletas if a["nombre"] == "Lorun Sotuzigo Pogaze")
-    assert (ines["resultado"], ines["puesto"]) == ("DNS", "")
+    concursante = next(a for a in atletas if a["nombre"] == "Vorope Poboti Reselel Di Gamira")
+    assert (concursante["resultado"], concursante["puesto"], concursante["intentos"]) == ("3.43", "1", ["3.40", "3.43"])
+    dns = next(a for a in atletas if a["nombre"] == "Lorun Sotuzigo Pogaze")
+    assert (dns["resultado"], dns["puesto"]) == ("DNS", "")
 
 
 def test_carrera_por_series():
     grupos = leer_prueba(leer_fixture("14035_event3.html"))
     assert [g["nombre"] for g in grupos] == ["Serie 1", "Serie 2", "Serie 3", "Serie 4"]
     assert (grupos[2]["fecha"], grupos[2]["hora"]) == ("21/11/2026", "10:57")
-    alba = next(a for g in grupos for a in g["atletas"] if a["nombre"] == "Renus Murivodir Neverarul")
-    assert (alba["mi"], alba["resultado"]) == ("2:00.56", "1:48.76")
+    carrerista = next(a for g in grupos for a in g["atletas"] if a["nombre"] == "Renus Murivodir Neverarul")
+    assert (carrerista["mi"], carrerista["resultado"]) == ("2:00.56", "1:48.76")
 
 
 # 2.5 caracteres rotos

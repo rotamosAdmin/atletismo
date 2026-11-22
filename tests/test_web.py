@@ -19,16 +19,21 @@ def test_logica_js():
     assert r.returncode == 0, r.stdout + r.stderr
 
 
-def test_web_sin_licencias_ni_historial():
-    """Ningún fichero publicado (web/) contiene licencias ni datos del historial."""
+def test_web_sin_licencias():
+    """Ningún fichero publicado (web/) contiene licencias."""
     assert problemas_privacidad(WEB) == []
 
 
-def test_detecta_licencia_e_historial(tmp_path):
+def test_detecta_licencia_y_ficheros_privados(tmp_path):
     (tmp_path / "jornadas").mkdir()
     (tmp_path / "jornadas" / "1.json").write_text('{"nombre": "X", "lic": "M-9000045-A-T-s"}', encoding="utf-8")
-    (tmp_path / "resultados.csv").write_text("id_atleta;nombre\n", encoding="utf-8")
+    (tmp_path / "avisos.json").write_text("{}", encoding="utf-8")
     assert len(problemas_privacidad(tmp_path)) == 2
+
+
+def test_un_csv_o_un_id_ya_no_son_problema(tmp_path):
+    (tmp_path / "datos.csv").write_text("id_atleta;nombre\n", encoding="utf-8")
+    assert problemas_privacidad(tmp_path) == []
 
 
 def test_fichero_compartible(tmp_path):

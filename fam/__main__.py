@@ -6,10 +6,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import avisos, descarga, historial
+from . import avisos, descarga, reescritura
 from .club import Club
 from .lector import Descargador, UrlNoValida, extraer_jornada
-from .salida import escribir_jornada, estado_jornada, problemas_privacidad
+from .salida import (escribir_jornada, estado_jornada, jornadas_a_retirar, problemas_privacidad,
+                     retirar_jornadas)
 
 RAIZ = Path(__file__).resolve().parent.parent
 EN_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -35,7 +36,7 @@ def main(argv=None):
     ap.add_argument("--raiz", default=str(RAIZ), help="carpeta del proyecto (por defecto, la del repo)")
     ap.add_argument("--pausa", type=float, default=1.0, help="segundos entre peticiones (por defecto 1)")
     ap.add_argument("--publicar", action="store_true",
-                    help="tras extraer, hace un único commit de web/ e historial/ y git push, "
+                    help="tras extraer, hace un único commit de web/ y git push, "
                          "y envía los avisos por correo a los clubes de avisos.json")
     grupo_avisos = ap.add_mutually_exclusive_group()
     grupo_avisos.add_argument("--simular-avisos", action="store_true",
@@ -80,7 +81,6 @@ def main(argv=None):
     if publicos is None:
         avisar(f"AVISO: el club no participa en la jornada {jornada['id']} y el alcance es 'club': "
                "no se publica ningún dato de esta jornada.")
-    escritas = historial.actualizar(jornada, club, raiz / "historial" / "resultados.csv")
 
     atletas = sum(len(g["atletas"]) for p in jornada["pruebas"] for g in p["grupos"])
     print(f"Jornada {jornada['id']}: {jornada['nombre']} ({estado}) - {jornada['fecha']}")
@@ -97,11 +97,10 @@ def main(argv=None):
     else:
         print(f"  Publicado (alcance {club.alcance}): nada (0 de {len(jornada['pruebas'])} pruebas, "
               f"0 de {atletas} atletas)")
-    print(f"  Historial: {'sin cambios' if escritas is None else f'{escritas} filas del club'}")
 
     mensaje = f"Jornada {jornada['id']}: {jornada['nombre']} ({estado})"
     _salida_actions(mensaje=mensaje, jornada=jornada["id"])
-    codigo = publicar(raiz, mensaje) if args.publicar else 0
+    codigo = publicar(raiz, mensaje, jornada["fecha"]) if args.publicar else 0
     # El aviso va después de publicar y solo si se ha publicado bien (también con "sin cambios").
     # Un fallo de correo no cambia el código de salida: la publicación ya está hecha.
     if codigo == 0 and not args.sin_avisos and (args.publicar or args.simular_avisos):
@@ -109,9 +108,13 @@ def main(argv=None):
     return codigo
 
 
-def publicar(raiz, mensaje):
-    """Commit único de web/ e historial/ (solo si hay cambios) y push."""
-    problemas = problemas_privacidad(raiz / "web")
+def publicar(raiz, mensaje, fecha_jornada=None):
+    """Retira las jornadas de más de una semana, hace un commit único de web/ (si hay cambios) y push.
+
+    Si hay jornadas retiradas, también se eliminan de todo el historial de git (ver reescritura.py).
+    """
+    web = raiz / "web"
+    problemas = problemas_privacidad(web)
     if problemas:
         print("ERROR: no se publica; web/ contiene datos privados:", *problemas, sep="\n  ", file=sys.stderr)
         return 1
@@ -119,15 +122,37 @@ def publicar(raiz, mensaje):
     def git(*a, comprobar=True):
         return subprocess.run(["git", *a], cwd=raiz, check=comprobar)
 
-    git("add", "web", "historial")
-    if git("diff", "--cached", "--quiet", comprobar=False).returncode == 0:
+    # Las comprobaciones van antes de borrar nada: si fallan, no se ha modificado nada.
+    retirar = jornadas_a_retirar(web, fecha_jornada)
+    try:
+        limpiar_historial = bool(retirar) or bool(reescritura.rutas_a_purgar(raiz))
+        if limpiar_historial:
+            rama, sha_remoto = reescritura.comprobar_previas(raiz)
+    except reescritura.ReescrituraError as e:
+        print(f"ERROR: no se publica: {e}. No se ha modificado nada.", file=sys.stderr)
+        return 1
+
+    if retirar:
+        retirar_jornadas(web, retirar)
+        print(f"Jornadas retiradas (7 o más días antes de la publicada): {', '.join(retirar)}")
+    git("add", "web")
+    hay_cambios = git("diff", "--cached", "--quiet", comprobar=False).returncode != 0
+    if not hay_cambios and not limpiar_historial:
         print("Publicar: sin cambios, no se hace commit.")
         return 0
     try:
-        git("commit", "-q", "-m", mensaje)
-        git("push", "-q")
+        if hay_cambios:
+            git("commit", "-q", "-m", mensaje)
+        rutas = reescritura.rutas_a_purgar(raiz) if limpiar_historial else []
+        if rutas:
+            reescritura.reescribir_y_subir(raiz, rama, sha_remoto, rutas)
+        else:
+            git("push", "-q")
     except subprocess.CalledProcessError as e:
         print(f"ERROR al publicar ({' '.join(e.cmd)}). Revisa git y vuelve a hacer 'git push'.", file=sys.stderr)
+        return 1
+    except reescritura.ReescrituraError as e:
+        print(f"ERROR al retirar las jornadas antiguas del historial: {e}.", file=sys.stderr)
         return 1
     print(f"Publicado: {mensaje}. La web se actualizará en un par de minutos.")
     return 0

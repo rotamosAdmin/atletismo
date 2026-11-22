@@ -28,6 +28,8 @@ def _sin_leer_la_fam(monkeypatch, jornada=None):
             raise AssertionError("no se debe leer la FAM con una configuración inválida")
         return jornada
     monkeypatch.setattr(cli, "extraer_jornada", extraer)
+    # En GitHub Actions los avisos salen como «::warning::»; aquí se comprueba el formato normal.
+    monkeypatch.setattr(cli, "EN_ACTIONS", False)
     monkeypatch.setattr(cli.descarga, "generar", lambda publicos, web: web / "descargas" / "x.html")
 
 
