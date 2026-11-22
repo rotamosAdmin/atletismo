@@ -72,10 +72,11 @@ no alcanza el contraste mínimo de legibilidad (en torno a 2:1), mientras que el
 Se definen como variables nuevas (`--wa`, `--on-wa`) junto a las demás, con el mismo valor en modo
 claro y oscuro: el verde de marca es reconocible en ambos y tiene contraste suficiente sobre el fondo.
 
-**6. Sin texto explicativo.**
-Debajo del botón no hay texto de apoyo (decisión posterior a la primera versión, que lo tenía): el botón
-se explica por su rótulo y su icono. El párrafo de debajo está oculto y solo se muestra para el aviso de
-descarga cuando compartir falla. En el fichero recibido el bloque entero sigue oculto (`INCRUSTADA`).
+**6. Un único texto de apoyo, centrado.**
+Debajo del botón, en los dos modos, se ve el mismo texto: «Un único fichero con toda la jornada que
+funciona sin conexión.», centrado. No hay una explicación distinta para compartir. Solo si compartir
+falla lo sustituye el aviso de que se ha descargado el fichero. En el fichero recibido el bloque entero
+sigue oculto (`INCRUSTADA`).
 
 ## Risks / Trade-offs
 

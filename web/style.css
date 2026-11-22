@@ -92,7 +92,7 @@ ul.evs .time{font-size:22px}
 .share .btn .ic{flex:none;display:none}
 .share .btn[data-modo="descargar"] .ic-dl,.share .btn[data-modo="compartir"] .ic-wa{display:block}
 .share .btn[data-modo="compartir"]{background:var(--wa);color:var(--on-wa)}
-.share p{margin:0;font-size:13px;color:var(--muted)}
+.share p{margin:0;font-size:13px;color:var(--muted);text-align:center}
 .foot{margin:0;font-size:12px;color:var(--muted);text-align:center}
 .foot a{color:inherit}
 mark{background:var(--accent-soft);color:inherit;border-radius:2px}

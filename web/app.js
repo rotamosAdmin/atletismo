@@ -221,13 +221,14 @@
 
   // ---------- Fichero de la jornada: compartir (móvil) o descargar ----------
   const TEXTOS_BOTON = { compartir: 'Compartir por WhatsApp', descargar: 'Descargar' };
+  const TEXTO_AYUDA = 'Un único fichero con toda la jornada que funciona sin conexión.';
   let fichero = null;   // File de la jornada abierta, precargado para poder compartirlo sin esperas
   let pedido = 0;       // descarta precargas de una jornada que ya no es la abierta
 
   function aplicarModo(modo) {
     $('dl').dataset.modo = modo;
     $('dl-txt').textContent = TEXTOS_BOTON[modo];
-    $('dl-ayuda').hidden = true;
+    $('dl-ayuda').textContent = TEXTO_AYUDA;
   }
   const esTactil = () => !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const puedeCompartir = f => { try { return !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) { return false; } };
@@ -259,7 +260,6 @@
       aplicarModo('descargar');
       $('dl').click();
       $('dl-ayuda').textContent = 'No se ha podido compartir: se ha descargado el fichero para que lo envíes a mano.';
-      $('dl-ayuda').hidden = false;
     }
   }
 

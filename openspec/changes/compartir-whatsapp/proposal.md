@@ -19,7 +19,8 @@ web, así que ahí el botón debe limitarse a descargar y decirlo con claridad.
   hasta ahora.
 - Si compartir falla, la web descarga el fichero y lo indica; si la persona cancela la hoja de
   compartir, no pasa nada.
-- Sin texto explicativo debajo del botón (solo el aviso si compartir falla), y el fichero tiene un
+- Debajo del botón, en ambos casos, el mismo texto centrado «Un único fichero con toda la jornada que
+  funciona sin conexión.» (sustituido por un aviso si compartir falla), y el fichero tiene un
   nombre claro (`jornada-<id>.html`) al compartirse o descargarse.
 - El fichero compartido no cambia de contenido; en él (el recibido por WhatsApp) el botón sigue
   oculto, como ahora.
