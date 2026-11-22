@@ -6,7 +6,7 @@ partida (MI) y, cuando la jornada termina, su resultado y puesto. Además guarda
 con los resultados de los atletas del club.
 
 ```
-Tu PC                                   GitHub (repo privado)            Netlify
+Tu PC                                   GitHub (repo privado)            Vercel
   python -m fam <url> --publicar ─push─▶  Actions "Tests" ─────────▶  publica solo web/
   fam/        lector + generador (Python)
   web/        web estática publicada  ◀── jornadas/<id>.json, descargas/<id>.html
@@ -43,8 +43,8 @@ python -m fam https://www.atletismomadrid.com/images/stories/ficheros/eventos/re
 ```
 
 Tras extraer, comprueba que `web/` no contiene licencias ni historial, hace un único commit de `web/` e
-`historial/` (`Jornada <id>: <nombre> (<estado>)`, solo si hay cambios) y `git push`. Netlify publica
-la web en un par de minutos.
+`historial/` (`Jornada <id>: <nombre> (<estado>)`, solo si hay cambios) y `git push`. Vercel publica
+la web en un par de minutos (solo despliega si el commit cambia `web/`).
 
 Se puede lanzar las veces que haga falta: la víspera (lista de salida) y otra vez al terminar
 (resultados e historial). Cada ejecución sustituye los datos anteriores de esa jornada.
@@ -105,7 +105,7 @@ La web solo muestra lo que la FAM ya publica por jornada; no muestra licencias n
 
 ## Historial de resultados
 
-`historial/resultados.csv` es privado (vive fuera de `web/`, así que Netlify no lo publica). Se abre
+`historial/resultados.csv` es privado (vive fuera de `web/`, así que Vercel no lo publica). Se abre
 directamente con Excel: separador `;`, codificación UTF-8 con BOM, una fila por atleta del club y
 prueba finalizada.
 
@@ -249,13 +249,14 @@ Antes de avisar a un club real, prueba con direcciones propias en `avisos.json`.
    git config --local credential.https://github.com.helper ""
    git config --local --add credential.https://github.com.helper '!f() { test "$1" = get && echo username=oianer && echo "password=$(gh auth token --user oianer)"; }; f'
    ```
-2. **Netlify** (plan gratuito): *Add new site → Import an existing project → GitHub* y elige el repo
-   (autoriza a Netlify a ver los repos privados de la cuenta). La configuración la toma de
-   `netlify.toml`: carpeta publicada `web`, sin comando de build. Cada push a `main` publica la web.
-   Si al abrirla pide iniciar sesión en Netlify (error 401), quita la protección en *Site configuration →
-   Access & security → Visitor access → Site protection → No protection*.
+2. **Vercel** (plan Hobby, gratuito, uso personal o no comercial): *Add New → Project → Import Git
+   Repository* y elige el repo (autoriza a Vercel a ver los repos privados de la cuenta). La
+   configuración la toma de `vercel.json`: carpeta publicada `web`, sin comando de build, y no
+   despliega los commits que no cambian `web/`. Cada push a `main` que cambia la web la publica.
+   Si al abrirla pide iniciar sesión en Vercel, quita la protección en *Settings → Deployment
+   Protection → Vercel Authentication → Disabled* (la web es pública por diseño).
    Comprueba que la web muestra las jornadas y que
-   `https://<tu-sitio>.netlify.app/historial/resultados.csv` da 404.
+   `https://<tu-sitio>.vercel.app/historial/resultados.csv` da 404.
 3. **`club.json`**: pon los nombres del club (ver arriba) y, si cambias de club, también
    `<meta name="club">` en `web/index.html`.
 4. **Cada jornada**: copia la URL del índice de la jornada en la web de resultados en directo de la

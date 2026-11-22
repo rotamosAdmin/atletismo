@@ -111,7 +111,7 @@ def publicar(raiz, mensaje):
     except subprocess.CalledProcessError as e:
         print(f"ERROR al publicar ({' '.join(e.cmd)}). Revisa git y vuelve a hacer 'git push'.", file=sys.stderr)
         return 1
-    print(f"Publicado: {mensaje}. Netlify actualizará la web en un par de minutos.")
+    print(f"Publicado: {mensaje}. La web se actualizará en un par de minutos.")
     return 0
 
 
