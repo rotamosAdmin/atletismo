@@ -1,7 +1,8 @@
 name: Tests
 
 # La extracción NO se hace aquí: la web de la FAM rechaza (403) las peticiones desde los
-# servidores de GitHub. Se extrae en local con `python -m fam <url> --publicar` y este
+# servidores de GitHub. Se extrae desde una conexión residencial (el portátil de casa, lanzado desde
+# el móvil con el workflow «Publicar jornada», o a mano con `python -m fam <url> --publicar`) y este
 # workflow comprueba cada push: tests y que web/ no contiene licencias.
 on:
   push:

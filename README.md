@@ -5,8 +5,8 @@ los atletas de un club en una jornada de la Federación de Atletismo de Madrid (
 partida (MI) y, cuando la jornada termina, su resultado y puesto.
 
 ```
-Tu PC                                   GitHub (repo privado)            Vercel
-  python -m fam <url> --publicar ─push─▶  Actions "Tests" ─────────▶  publica solo web/
+Móvil ─ "Publicar jornada" ─▶ GitHub ─▶ Portátil de casa (runner)    GitHub (repo privado)         Vercel
+                                          python -m fam <url> --publicar ─push─▶  Actions "Tests" ─▶  publica solo web/
   fam/        lector + generador (Python)
   web/        web estática publicada  ◀── jornadas/<id>.json, descargas/<id>.html
   club.json   nombres del club propio y alcance de lo que se publica
@@ -15,7 +15,8 @@ Tu PC                                   GitHub (repo privado)            Vercel
 
 La extracción se lanza desde un ordenador con conexión normal (p. ej. el de casa): la web de la FAM
 rechaza (error 403) las peticiones que salen de los servidores de GitHub, así que no puede hacerse en
-GitHub Actions.
+GitHub Actions. Para lanzarla sin estar delante del ordenador, ver
+[Publicar desde el móvil](#publicar-desde-el-móvil).
 
 ## Extraer una jornada en local
 
@@ -98,6 +99,9 @@ antiguo. Consecuencias:
   la limpieza del historial pendiente se reintenta aunque las jornadas ya estén retiradas.
 - **Otros ordenadores** con una copia del repo quedan con el historial antiguo y podrían volver a
   subirlo: tras cada reescritura hay que volver a clonar ahí (o `git fetch && git reset --hard origin/main`).
+  Si se publica desde el móvil, la reescritura ocurre en el portátil dedicado, así que **la copia de
+  trabajo** queda siempre desfasada: antes de subir nada desde ella, aliníala con el remoto (ver
+  [Alinear la copia de trabajo](#alinear-la-copia-de-trabajo-tras-una-limpieza-del-historial)).
 - **No mantengas otras ramas ni etiquetas con datos de jornadas**: solo se reescribe `main`.
 - **Vercel** conserva los despliegues anteriores, con los datos ya retirados, accesibles por su URL
   propia: bórralos en el panel del proyecto (*Deployments*) cuando se retire una jornada.
@@ -225,7 +229,9 @@ plano, que es la que muestra un cliente de correo sin HTML:
   cambia una hora, una prueba o los atletas del club, se envía de nuevo.
 - Lo enviado se anota en `.avisos/enviados.json` (local, no versionado). Un envío fallido no se anota y
   se reintenta en la siguiente publicación. Para forzar el reenvío a un club, borra su entrada. Al ser
-  local, publicar desde otro ordenador reenvía los avisos de la jornada.
+  local, publicar desde otro ordenador reenvía los avisos de la jornada: por eso, con la publicación
+  desde el móvil, ese estado vive **solo en el clon del portátil** (ver
+  [Publicar desde el móvil](#publicar-desde-el-móvil)) y no se debe publicar a mano desde otra copia.
 
 ### `correo.json` (credenciales de envío)
 
@@ -284,11 +290,130 @@ Antes de avisar a un club real, prueba con direcciones propias en `avisos.json`.
    `<meta name="club">` en `web/index.html`.
 4. **Cada jornada**: copia la URL del índice de la jornada en la web de resultados en directo de la
    FAM (`…/resultadosDirecto/<id>/index.html`) y lanza `python -m fam <url> --publicar` la víspera
-   (lista de salida) y otra vez al terminar (resultados). Comparte después el enlace de
+   (lista de salida) y otra vez al terminar (resultados), o lánzalo desde el móvil (ver
+   [Publicar desde el móvil](#publicar-desde-el-móvil)). Comparte después el enlace de
    la web o el fichero para WhatsApp.
 
 El workflow **Tests** de GitHub Actions se ejecuta en cada push: pasa los tests y comprueba que `web/`
 no contiene licencias. Si falla, GitHub avisa por correo.
+
+## Publicar desde el móvil
+
+El workflow **Publicar jornada** (`.github/workflows/publicar.yml`) lanza `python -m fam <url> --publicar`
+en el portátil de casa, que tiene la conexión residencial que la FAM exige. El portátil ejecuta un
+*runner* de GitHub que solo hace conexiones de salida: no se abre ningún puerto en casa.
+
+### Lanzarlo
+
+1. En la app **GitHub Mobile**: repo `oianer/atletismo` → *Actions* → **Publicar jornada** → *Run
+   workflow* (si la app no ofrece las entradas, hazlo igual desde el navegador del móvil en
+   `github.com/oianer/atletismo/actions`).
+2. Escribe el **id** de la jornada (solo dígitos: el `14041` de `…/resultadosDirecto/14041/index.html`).
+   El workflow construye la URL.
+3. Casillas opcionales, **excluyentes**: *Simular avisos* (publica y muestra a quién se avisaría, sin
+   enviar nada) o *Sin avisos* (publica sin enviar ningún correo). Sin ninguna, se publica y se envían
+   los avisos que correspondan. El workflow **siempre publica**: no hay simulación pura.
+4. En el registro de la ejecución, el job **comprobar** (en GitHub) valida lo que has escrito y el job
+   **publicar** (en el portátil) muestra el mismo resumen que en local (pruebas, atletas, `AVISO:`,
+   «Publicar: …», líneas `Avisos:`). Si la app no te notifica al terminar, abre la ejecución desde la
+   pestaña *Actions*.
+
+Un **segundo lanzamiento falla** («Ya hay una publicación en curso o en cola») si hay otra ejecución sin
+terminar. Si el portátil está apagado, dormido o fuera de casa, el job queda **en cola** y se ejecuta
+cuando vuelva (GitHub lo cancela pasadas ~24 h). Para quitar una ejecución pendiente: ábrela en
+*Actions* y pulsa *Cancel workflow*.
+
+### Puesta en marcha del portátil (una sola vez)
+
+Se hace desde PowerShell. Rutas orientativas: si cambias `C:\publicador`, cámbiala también en
+`working-directory` de `publicar.yml`.
+
+1. **Clon dedicado**, aparte de la carpeta de trabajo y con su entorno virtual (el Python base debe ser
+   legible por el usuario limitado del paso 3, p. ej. una instalación para todos los usuarios):
+   ```powershell
+   git clone https://github.com/oianer/atletismo.git C:\publicador
+   cd C:\publicador
+   python -m venv .venv
+   .\.venv\Scripts\python -m pip install -r requirements.txt git-filter-repo
+   $env:PATH = "$PWD\.venv\Scripts;$env:PATH"; git filter-repo --version; python -m pytest -q
+   ```
+2. **Estado que no se versiona** (credenciales de correo y avisos ya enviados), copiado desde la carpeta
+   de trabajo (`<trabajo>`) para no reenviar avisos antiguos:
+   ```powershell
+   Copy-Item <trabajo>\correo.json C:\publicador\
+   New-Item -ItemType Directory C:\publicador\.avisos -Force
+   Copy-Item <trabajo>\.avisos\enviados.json C:\publicador\.avisos\
+   git status --ignored   # correo.json y .avisos/ deben salir como ignorados
+   python -m fam <url-de-una-jornada-ya-avisada> --simular-avisos   # «ya enviado, sin cambios»
+   ```
+3. **Usuario de Windows limitado** para el servicio, sin ser administrador y con acceso solo al clon
+   (PowerShell como administrador; te pedirá la contraseña):
+   ```powershell
+   net user publicador * /add
+   icacls C:\publicador /grant "publicador:(OI)(CI)M"
+   ```
+   Inicia sesión una vez con ese usuario (`runas /user:publicador powershell`) para que se cree su
+   perfil, y comprueba ahí `cd C:\publicador; .\.venv\Scripts\python -m fam --help`.
+4. **Deploy key de escritura** (no se usa `GITHUB_TOKEN`: un push hecho con él no dispara el workflow
+   Tests). Desde la sesión del usuario `publicador`:
+   ```powershell
+   New-Item -ItemType Directory -Force $HOME\.ssh   # en Windows ssh-keygen no la crea
+   ssh-keygen -t ed25519 -f $HOME\.ssh\id_ed25519   # pulsa Intro dos veces: sin contraseña (el servicio no puede escribirla)
+   Get-Content $HOME\.ssh\id_ed25519.pub            # copia la clave pública
+   ```
+   Añádela en el repo: *Settings → Deploy keys → Add deploy key* con **Allow write access**. Después,
+   en el clon y con ese mismo usuario:
+   ```powershell
+   cd C:\publicador
+   git config --global --add safe.directory C:/publicador   # el clon lo creó otro usuario; sin esto git se niega
+   git remote set-url origin git@github.com:oianer/atletismo.git
+   git config user.name "Publicador"; git config user.email "publicador@ejemplo.es"
+   git fetch; git push --dry-run
+   ```
+   La rama `main` **no debe tener protección de rama**: la retirada de jornadas antiguas hace
+   `push --force-with-lease`.
+5. **Runner como servicio**: en el repo, *Settings → Actions → Runners → New self-hosted runner*
+   (Windows x64) da los comandos de descarga y un token. Descomprímelo en `C:\actions-runner`, dale
+   permisos al usuario (`icacls C:\actions-runner /grant "publicador:(OI)(CI)M"`) y configúralo con la
+   etiqueta `publicador`:
+   ```powershell
+   .\config.cmd --url https://github.com/oianer/atletismo --token <TOKEN> --labels publicador --runasservice --windowslogonaccount publicador
+   ```
+   Debe aparecer *Idle* en *Settings → Actions → Runners* y seguir ahí tras reiniciar. **El repo debe
+   seguir siendo privado**: nunca uses un runner propio en un repo público.
+6. **Energía** (enchufado: no suspender; la pantalla puede apagarse). Con Modern Standby el runner no es
+   fiable dormido:
+   ```powershell
+   powercfg /change standby-timeout-ac 0
+   powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
+   powercfg /setactive SCHEME_CURRENT
+   ```
+   Limita la carga de la batería al 80 % con la aplicación del fabricante.
+
+Quien tenga permiso de escritura en el repo puede ejecutar código en el portátil editando un workflow:
+mantén el repo privado, la verificación en dos pasos y el bloqueo biométrico en el móvil.
+
+### Un único lugar de publicación
+
+El estado de avisos (`.avisos/enviados.json`) y `correo.json` viven **solo en `C:\publicador`**. Si
+publicas a mano desde otra copia (p. ej. la de trabajo), esa copia no sabe qué avisos ya se enviaron y
+**los reenviará**. Publica siempre desde el móvil, o a mano desde `C:\publicador`.
+
+### Alinear la copia de trabajo tras una limpieza del historial
+
+Cada publicación que retira jornadas reescribe el historial de `main` en el remoto, así que tu copia de
+trabajo queda desfasada. **No hagas `git pull` ni `git push --force` desde ella sin alinearla**: podrías
+volver a subir jornadas ya retiradas.
+
+```bash
+git fetch origin
+git status                                      # guarda (commit/stash) lo que tengas sin guardar
+git rebase --onto origin/main main mi-rama      # solo si tienes commits propios en otra rama (antes del reset)
+git switch main
+git reset --hard origin/main                    # descarta el main local antiguo
+```
+
+Si en la copia de trabajo solo tenías el `main` antiguo, basta con los dos últimos comandos.
 
 ## Avisos
 

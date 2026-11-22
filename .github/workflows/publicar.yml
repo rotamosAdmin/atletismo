@@ -1,0 +1,128 @@
+name: Publicar jornada
+
+# Publica una jornada desde el móvil (app GitHub Mobile -> Actions -> Publicar jornada -> Run workflow).
+#
+# La extracción NO puede hacerse en los runners de GitHub: la web de la FAM rechaza (403) sus IPs. Por eso
+# el job `publicar` se ejecuta en el portátil de casa (runner autoalojado, etiqueta `publicador`), que solo
+# hace conexiones de salida. Es equivalente a lanzar a mano `python -m fam <url> --publicar`.
+#
+# Reglas que no deben perderse (las vigila tests/test_workflows.py):
+# - El único disparador es `workflow_dispatch`: un runner propio nunca debe ejecutar código de un PR.
+# - Los valores de entrada NO se interpolan (`${{ inputs.* }}`) dentro de `run:`: se pasan por `env:`.
+# - El job `comprobar` corre en GitHub, así que valida y rechaza un segundo lanzamiento aunque el
+#   portátil esté apagado (en un runner único el segundo job se quedaría esperando su turno).
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: "Id de la jornada FAM (solo dígitos, p. ej. 14041)"
+        type: string
+        required: false
+        default: ""
+      simular_avisos:
+        description: "Simular avisos (publica y muestra a quién se avisaría, sin enviar)"
+        type: boolean
+        default: false
+      sin_avisos:
+        description: "Sin avisos (publica sin enviar ningún correo)"
+        type: boolean
+        default: false
+
+# Solo lo que necesita `comprobar` para listar las ejecuciones en curso.
+permissions:
+  actions: read
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validar entradas y rechazar lanzamientos simultáneos
+        env:
+          ID: ${{ inputs.id }}
+          SIMULAR: ${{ inputs.simular_avisos }}
+          SIN_AVISOS: ${{ inputs.sin_avisos }}
+          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Solo se publica desde main (rama del disparo: $REF)."
+            exit 1
+          fi
+          if [ -z "$ID" ]; then
+            echo "::error::Falta el id de la jornada."
+            exit 1
+          fi
+          if ! [[ "$ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::El id debe contener solo dígitos."
+            exit 1
+          fi
+          if [ "$SIMULAR" = "true" ] && [ "$SIN_AVISOS" = "true" ]; then
+            echo "::error::«Simular avisos» y «Sin avisos» son excluyentes."
+            exit 1
+          fi
+          # Otra ejecución de este workflow que no haya terminado (en curso o en cola) impide lanzar esta.
+          otras=0
+          for estado in in_progress queued waiting pending requested; do
+            n=$(gh api "repos/$REPO/actions/workflows/publicar.yml/runs?status=$estado&per_page=100" \
+                  --jq "[.workflow_runs[] | select(.id != $RUN_ID)] | length")
+            otras=$((otras + n))
+          done
+          if [ "$otras" -gt 0 ]; then
+            echo "::error::Ya hay una publicación en curso o en cola. Espera a que termine (o cancélala) y vuelve a lanzar."
+            exit 1
+          fi
+
+  publicar:
+    needs: comprobar
+    runs-on: [self-hosted, windows, publicador]
+    timeout-minutes: 30
+    # Sin actions/checkout: se trabaja en el clon dedicado del portátil, que conserva correo.json y .avisos/
+    # (ignorados por git). Ruta orientativa: debe coincidir con la del clon (ver README).
+    defaults:
+      run:
+        shell: powershell
+        working-directory: C:\publicador
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: Actualizar el clon a origin/main
+        run: |
+          # PowerShell 5.1 trata como error lo que git escribe en stderr; se comprueba el código de salida.
+          $ErrorActionPreference = 'Continue'
+          git fetch origin main
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git checkout --force main
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git reset --hard origin/main
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Quita restos no versionados de una ejecución anterior. Sin -x: no toca correo.json ni .avisos/.
+          git clean -fd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Los pasos siguientes usan el Python del entorno virtual del clon (y su git-filter-repo).
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path (Get-Location) '.venv\Scripts')
+
+      - name: Instalar dependencias
+        run: |
+          $ErrorActionPreference = 'Continue'
+          python -m pip install --quiet -r requirements.txt git-filter-repo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Extraer y publicar
+        env:
+          ID: ${{ inputs.id }}
+          SIMULAR: ${{ inputs.simular_avisos }}
+          SIN_AVISOS: ${{ inputs.sin_avisos }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          # Defensa en profundidad: `comprobar` ya validó, pero el id se vuelve a comprobar antes de usarlo.
+          if ($env:ID -notmatch '\A[0-9]+\z') { Write-Error 'El id debe contener solo dígitos.'; exit 1 }
+          if ($env:SIMULAR -eq 'true' -and $env:SIN_AVISOS -eq 'true') { Write-Error 'Opciones de avisos excluyentes.'; exit 1 }
+          $url = "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/$($env:ID)/index.html"
+          $extra = @()
+          if ($env:SIMULAR -eq 'true') { $extra += '--simular-avisos' }
+          if ($env:SIN_AVISOS -eq 'true') { $extra += '--sin-avisos' }
+          python -m fam $url --publicar @extra
+          exit $LASTEXITCODE
