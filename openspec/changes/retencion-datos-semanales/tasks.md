@@ -33,7 +33,7 @@
 
 ## 6. Verificación final
 
-- [ ] 6.1 Ejecutar `python -m pytest` y `node --test tests/web.test.js`, y una publicación real con `--publicar` de una jornada de la semana; verificar que Vercel despliega, que el selector lista solo las jornadas de la última semana y que no hay historial de resultados.
+- [x] 6.1 Ejecutar `python -m pytest` y `node --test tests/web.test.js`, y una publicación real con `--publicar` de una jornada de la semana; verificar que Vercel despliega, que el selector lista solo las jornadas de la última semana y que no hay historial de resultados.
 
 ## Workflow follow-up
 
