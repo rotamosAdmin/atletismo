@@ -11,7 +11,7 @@ from fam import avisos, correo
 from fam.aviso_pdf import generar_pdf, latin1
 from fam.avisos import (
     AvisosNoValidos, Suscripcion, cargar_avisos, contenido_aviso, cuerpo_html, cuerpo_texto, leer_registro,
-    escribir_registro, resumen, seleccionar,
+    escribir_registro, nota_hora_prueba, resumen, seleccionar, texto_mi, texto_posicion,
 )
 from fam.lector import extraer_jornada
 from fam.salida import problemas_privacidad
@@ -133,7 +133,8 @@ def test_contenido_de_un_club(j14036):
     esperados = {a["nombre"] for a in _atletas(j14036) if a["club"] == "A.D. Sprint"}
     assert len(esperados) > 1
     assert {a["nombre"] for a in prueba["atletas"]} == esperados
-    assert {"nombre": "Tonó Pogaze Geveno", "dorsal": "144", "categoria": "S10"} in prueba["atletas"]
+    assert {"nombre": "Tonó Pogaze Geveno", "dorsal": "144", "categoria": "S10",
+            "mi": "2.95", "calle": "", "orden": "9"} in prueba["atletas"]
 
 
 def test_pruebas_ordenadas_por_hora_de_prueba_y_luego_de_grupo(j14036):
@@ -152,12 +153,12 @@ def test_pruebas_ordenadas_por_hora_de_prueba_y_luego_de_grupo(j14036):
         ("09:30", "Peso"), ("10:15", "Altura Sub 14 Femenino"), ("10:15", "Pértiga")]
 
 
-def test_contenido_sin_mi_resultados_licencias_ni_otros_clubes(j14035):
+def test_contenido_sin_resultados_licencias_ni_otros_clubes(j14035):
     c = contenido_aviso(j14035, MORALZARZAL)
     assert c["pruebas"], "Moralzarzal compite en 14035"
     for e in c["pruebas"]:
         for a in e["atletas"]:
-            assert set(a) == {"nombre", "dorsal", "categoria"}
+            assert set(a) == {"nombre", "dorsal", "categoria", "mi", "calle", "orden"}
     texto = json.dumps(c, ensure_ascii=False)
     for a in _atletas(j14035):
         if a["club"] != "Atletismo Moralzarzal":
@@ -166,6 +167,62 @@ def test_contenido_sin_mi_resultados_licencias_ni_otros_clubes(j14035):
     assert "DNS" not in texto
     nombres = {a["nombre"] for e in c["pruebas"] for a in e["atletas"]}
     assert nombres == {a["nombre"] for a in _atletas(j14035) if a["club"] == "Atletismo Moralzarzal"}
+
+
+def _serie_con_calles(j, calles):
+    """Deja en la primera prueba una serie del club SPRINT con esas calles (y dorsales 101, 205...)."""
+    grupo = j["pruebas"][0]["grupos"][0]
+    modelo = next(a for a in grupo["atletas"] if a["club"] == "A.D. Sprint")
+    grupo["atletas"] = []
+    for i, calle in enumerate(calles):
+        grupo["atletas"].append({**modelo, "nombre": f"Atleta {i}", "dorsal": str(101 + i * 104),
+                                 "calle": calle, "orden": ""})
+
+
+def test_atletas_ordenados_por_calle_y_no_por_dorsal(j14036):
+    _serie_con_calles(j14036, ["6", "2"])  # dorsales 101 y 205
+    [e] = contenido_aviso(j14036, SPRINT)["pruebas"]
+    assert [(a["calle"], a["dorsal"]) for a in e["atletas"]] == [("2", "205"), ("6", "101")]
+
+
+def test_atletas_sin_calle_ni_orden_van_al_final_por_dorsal(j14036):
+    _serie_con_calles(j14036, ["0", "4", "", "1"])  # dorsales 101, 205, 309, 413
+    [e] = contenido_aviso(j14036, SPRINT)["pruebas"]
+    assert [a["dorsal"] for a in e["atletas"]] == ["413", "205", "101", "309"]
+
+
+def test_atletas_de_un_grupo_sin_calle_ni_orden_siguen_por_dorsal(j14036):
+    _serie_con_calles(j14036, ["", "", ""])
+    [e] = contenido_aviso(j14036, SPRINT)["pruebas"]
+    assert [a["dorsal"] for a in e["atletas"]] == ["101", "205", "309"]
+
+
+def test_atletas_ordenados_por_orden_si_no_hay_calle(j14036):
+    for a in j14036["pruebas"][0]["grupos"][0]["atletas"]:
+        a["calle"] = ""
+    [e] = contenido_aviso(j14036, SPRINT)["pruebas"]
+    ordenes = [int(a["orden"]) for a in e["atletas"]]
+    assert ordenes == sorted(ordenes) and len(ordenes) > 1
+
+
+# --- 1.3 textos de cada dato --------------------------------------------------------------------
+
+@pytest.mark.parametrize("calle,orden,esperado", [
+    ("5", "", "Calle 5"), ("5", "3", "Calle 5"), ("0", "3", "Orden 3"), ("", "3", "Orden 3"),
+    ("", "", ""), ("0", "", ""),
+])
+def test_texto_de_calle_u_orden(calle, orden, esperado):
+    assert texto_posicion({"calle": calle, "orden": orden}) == esperado
+
+
+def test_texto_de_mi():
+    assert texto_mi({"mi": "8.86"}) == "MI 8.86"
+    assert texto_mi({"mi": ""}) == "Sin MI"
+
+
+def test_nota_de_hora_de_la_prueba_solo_si_difiere():
+    assert nota_hora_prueba({"hora": "16:05", "hora_grupo": "16:25"}) == "la prueba empieza a las 16:05"
+    assert nota_hora_prueba({"hora": "16:05", "hora_grupo": "16:05"}) == ""
 
 
 # --- 3.3 PDF ------------------------------------------------------------------------------------
@@ -178,7 +235,7 @@ def test_pdf_valido_con_acentos_y_enye(j14036):
     assert pdf.startswith(b"%PDF") and pdf.rstrip().endswith(b"%%EOF")
     assert "José Carreño Peña".encode("latin-1") in pdf
     assert "Longitud Sub 10 Masculino".encode("latin-1") in pdf
-    assert "Categoría".encode("latin-1") in pdf
+    assert b"Cat." in pdf and b"Calle/Orden" in pdf
 
 
 def test_pdf_con_caracter_fuera_de_latin1_no_falla(j14036):
@@ -194,7 +251,33 @@ def test_latin1_sustituciones():
     assert latin1("Zoë Ñu ā Łu �") == "Zoë Ñu a ?u ?"
 
 
-def test_pdf_sin_mi_resultados_ni_licencias(j14035):
+def test_pdf_lleva_mi_sin_mi_y_calle_u_orden(j14036):
+    atletas = j14036["pruebas"][0]["grupos"][0]["atletas"]
+    sprint = [a for a in atletas if a["club"] == "A.D. Sprint"]
+    sprint[0].update(mi="8.86", calle="5", orden="")
+    sprint[1].update(mi="", calle="0", orden="3")
+    pdf = generar_pdf(contenido_aviso(j14036, SPRINT))
+    assert b"MI 8.86" in pdf and b"Sin MI" in pdf
+    assert b"Calle 5" in pdf and b"Orden 3" in pdf
+
+
+def test_pdf_nombre_largo_no_desborda_su_celda(j14036):
+    largo = "Nombre-Larguisimo " * 12
+    j14036["pruebas"][0]["grupos"][0]["atletas"][0].update(nombre=largo, club="A.D. Sprint")
+    pdf = generar_pdf(contenido_aviso(j14036, SPRINT))
+    assert largo.strip().encode("latin-1") not in pdf
+    assert b"Nombre-Larg" in pdf  # aparece, pero recortado
+
+
+def test_pdf_indica_la_hora_de_la_prueba_si_el_grupo_empieza_despues(j14036):
+    j14036["pruebas"][0]["hora"] = "10:05"
+    j14036["pruebas"][0]["grupos"][0]["hora"] = "10:25"
+    assert b"la prueba empieza a las 10:05" in generar_pdf(contenido_aviso(j14036, SPRINT))
+    j14036["pruebas"][0]["grupos"][0]["hora"] = "10:05"
+    assert b"la prueba empieza a las" not in generar_pdf(contenido_aviso(j14036, SPRINT))
+
+
+def test_pdf_sin_resultados_ni_licencias(j14035):
     pdf = generar_pdf(contenido_aviso(j14035, MORALZARZAL))
     for a in _atletas(j14035):
         assert a["licencia"].encode("latin-1") not in pdf
@@ -215,6 +298,62 @@ def test_pdf_de_varias_paginas_no_corta_una_prueba(j14036):
     assert paginas > 1
 
 
+PIE = "Página ".encode("latin-1")
+
+
+def _pdf_de_n_pruebas(j, n, hora_grupo=None):
+    base = j["pruebas"][0]
+    j["pruebas"] = []
+    for i in range(n):
+        p = copy.deepcopy(base)
+        p["hora"] = f"10:{i:02d}"
+        if hora_grupo:
+            for g in p["grupos"]:
+                g["hora"] = hora_grupo
+        j["pruebas"].append(p)
+    return generar_pdf(contenido_aviso(j, SPRINT))
+
+
+def _unido(pdf):
+    """El PDF con el texto de cada celda en un solo (…) Tj: fpdf2 escribe aparte el total de «{nb}»."""
+    return pdf.replace(b") Tj (", b"")
+
+
+def _paginas(pdf):
+    """Texto de cada página: el pie «Página X de N» cierra el contenido de su página."""
+    return re.split(rb"\(" + re.escape(PIE) + rb"\d+ de \d+\)", _unido(pdf))[:-1]
+
+
+def test_pdf_de_una_pagina_lleva_pie_1_de_1_y_ninguna_cabecera(j14036):
+    pdf = generar_pdf(contenido_aviso(j14036, SPRINT))
+    assert PIE + b"1 de 1" in _unido(pdf)
+    assert pdf.count(b"Club: A.D. Sprint") == 1  # solo el título de la primera página
+
+
+def test_pdf_de_varias_paginas_lleva_pie_en_todas_y_cabecera_desde_la_segunda(j14036):
+    pdf = _pdf_de_n_pruebas(j14036, 18)
+    paginas = int(re.search(rb"/Count (\d+)", pdf).group(1))
+    assert paginas >= 3
+    for i in range(1, paginas + 1):
+        assert PIE + f"{i} de {paginas}".encode() in _unido(pdf)
+    cabecera = b"Jornada de Menores 6 Gallur 22/11/2026 Club: A.D. Sprint"
+    por_pagina = _paginas(pdf)
+    assert len(por_pagina) == paginas
+    assert cabecera not in por_pagina[0]
+    assert all(cabecera in p for p in por_pagina[1:])
+
+
+@pytest.mark.parametrize("hora_grupo", [None, "11:30"])
+def test_ninguna_prueba_se_parte_entre_paginas(j14036, hora_grupo):
+    atletas_por_prueba = len([a for a in _atletas(j14036) if a["club"] == "A.D. Sprint"])
+    pdf = _pdf_de_n_pruebas(j14036, 18, hora_grupo)
+    assert hora_grupo is None or pdf.count(b"la prueba empieza a las") == 18
+    for pagina in _paginas(pdf):
+        pruebas = pagina.count(b"Longitud Sub 10 Masculino")
+        filas = pagina.count(b"(Sin MI)") + pagina.count(b"(MI ")
+        assert pruebas >= 1 and filas == pruebas * atletas_por_prueba
+
+
 # --- 4.1 resumen --------------------------------------------------------------------------------
 
 def test_resumen_no_cambia_con_resultados(j14036):
@@ -222,10 +361,25 @@ def test_resumen_no_cambia_con_resultados(j14036):
     for a in _atletas(j14036):
         a["resultado"] = "3.10"
         a["puesto"] = "1"
-        a["mi"] = "9.99"
     for p in j14036["pruebas"]:
         p["estado"] = "Finalizado"
     assert resumen(contenido_aviso(j14036, SPRINT)) == antes
+
+
+@pytest.mark.parametrize("campo,valor", [("mi", "9.99"), ("calle", "7"), ("orden", "99")])
+def test_resumen_cambia_con_mi_calle_u_orden_de_un_atleta_del_club(j14036, campo, valor):
+    antes = resumen(contenido_aviso(j14036, SPRINT))
+    cambiada = copy.deepcopy(j14036)
+    atleta = next(a for a in _atletas(cambiada) if a["club"] == "A.D. Sprint")
+    atleta[campo] = valor
+    assert resumen(contenido_aviso(cambiada, SPRINT)) != antes
+
+
+def test_resumen_no_cambia_con_la_mi_de_un_atleta_de_otro_club(j14036):
+    antes = resumen(contenido_aviso(j14036, SPRINT))
+    otra = copy.deepcopy(j14036)
+    next(a for a in _atletas(otra) if a["club"] == "A.A. Valdemoro")["mi"] = "9.99"
+    assert resumen(contenido_aviso(otra, SPRINT)) == antes
 
 
 def test_resumen_cambia_con_hora_o_atleta(j14036):
@@ -275,12 +429,33 @@ def test_cuerpo_tiene_lo_mismo_que_el_pdf(j14036):
             assert f"dorsal {a['dorsal']}" in cuerpo
 
 
-def test_cuerpo_sin_mi_resultados_ni_licencias(j14035):
-    cuerpo = cuerpo_texto(contenido_aviso(j14035, MORALZARZAL))
+def test_cuerpo_con_mi_y_calle_u_orden_sin_resultados_ni_licencias(j14035):
+    c = contenido_aviso(j14035, MORALZARZAL)
+    cuerpo = cuerpo_texto(c)
     assert "DNS" not in cuerpo and "Nomamer Naroba" not in cuerpo
     for a in _atletas(j14035):
         assert a["licencia"] not in cuerpo
-    assert "MI" not in cuerpo.replace("Mi", "")
+        assert a["nacimiento"] not in cuerpo
+    for e in c["pruebas"]:
+        for a in e["atletas"]:
+            datos = " - ".join(x for x in (texto_posicion(a), texto_mi(a)) if x)
+            assert f"{a['nombre']} (dorsal {a['dorsal']}, {a['categoria']}) - {datos}" in cuerpo
+
+
+def test_cuerpo_muestra_mi_calle_orden_y_nota_de_hora(j14036):
+    prueba = j14036["pruebas"][0]
+    prueba["hora"] = "10:05"
+    prueba["grupos"][0]["hora"] = "10:25"
+    sprint = [a for a in prueba["grupos"][0]["atletas"] if a["club"] == "A.D. Sprint"]
+    sprint[0].update(mi="8.86", calle="5", orden="")
+    sprint[1].update(mi="", calle="0", orden="3")
+    c = contenido_aviso(j14036, SPRINT)
+    texto, cuerpo = cuerpo_texto(c), " ".join(_texto_de_html(cuerpo_html(c)).split())
+    for salida in (texto, cuerpo):
+        assert "MI 8.86" in salida and "Sin MI" in salida
+        assert "Calle 5" in salida and "Orden 3" in salida
+        assert "la prueba empieza a las 10:05" in salida
+    assert f"{sprint[0]['dorsal']} {sprint[0]['nombre']} {sprint[0]['categoria']} Calle 5 MI 8.86" in cuerpo
 
 
 # --- 4.7 cuerpo HTML ----------------------------------------------------------------------------
@@ -499,6 +674,19 @@ def test_cambio_de_hora_reenvia_solo_al_club_afectado(raiz, j14036):
     res, _, _ = _avisar(cambiada, raiz, enviar)
     assert res["enviados"] == ["A.D. Sprint"] and res["omitidos"] == ["A.A. Valdemoro"]
     assert "10:40" in enviar.mensajes[0].get_body(("plain",)).get_content()
+
+
+@pytest.mark.parametrize("campo,valor", [("calle", "5"), ("orden", "99"), ("mi", "9.99")])
+def test_cambio_de_calle_orden_o_mi_reenvia_solo_al_club_afectado(raiz, j14036, campo, valor):
+    _avisar(j14036, raiz, Enviador())
+    cambiada = copy.deepcopy(j14036)
+    atleta = next(a for a in _atletas(cambiada) if a["club"] == "A.A. Valdemoro")
+    atleta[campo] = valor
+    enviar = Enviador()
+    res, _, _ = _avisar(cambiada, raiz, enviar)
+    assert res["enviados"] == ["A.A. Valdemoro"] and res["omitidos"] == ["A.D. Sprint"]
+    assert [m["To"] for m in enviar.mensajes] == ["valdemoro@ejemplo.es"]
+    assert {"calle": "Calle 5", "orden": "Orden 99", "mi": "MI 9.99"}[campo] in         enviar.mensajes[0].get_body(("plain",)).get_content()
 
 
 def test_atleta_nuevo_reenvia(raiz, j14036):

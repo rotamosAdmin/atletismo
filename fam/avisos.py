@@ -104,10 +104,45 @@ def _dorsal(atleta):
     return (0, int(d), atleta["nombre"]) if str(d).isdigit() else (1, 0, atleta["nombre"])
 
 
-def contenido_aviso(jornada, suscripcion):
-    """Lo que ve un club en su aviso: solo sus atletas y solo nombre, dorsal y categoría.
+def _numero_salida(atleta):
+    """Calle (si es distinta de "0") u orden de salida como número; None si no hay ninguno válido."""
+    calle = str(atleta.get("calle") or "")
+    valor = calle if calle and calle != "0" else str(atleta.get("orden") or "")
+    return int(valor) if valor.isdigit() else None
 
-    Se construye campo a campo (sin MI, resultado ni licencia) para que no pueda colarse nada más.
+
+def _orden_salida(atleta):
+    """Como la web: por calle u orden; los que no tienen ninguno, al final y por dorsal."""
+    n = _numero_salida(atleta)
+    return (0, n, *_dorsal(atleta)) if n is not None else (1, 0, *_dorsal(atleta))
+
+
+def texto_posicion(atleta):
+    """«Calle 5», «Orden 3» o vacío, igual que la web."""
+    calle = str(atleta.get("calle") or "")
+    if calle and calle != "0":
+        return f"Calle {calle}"
+    orden = str(atleta.get("orden") or "")
+    return f"Orden {orden}" if orden else ""
+
+
+def texto_mi(atleta):
+    """«MI 8.86» o «Sin MI», igual que la web."""
+    mi = str(atleta.get("mi") or "")
+    return f"MI {mi}" if mi else "Sin MI"
+
+
+def nota_hora_prueba(entrada):
+    """«la prueba empieza a las X» solo si el grupo empieza a una hora distinta; si no, vacío."""
+    hora_grupo = entrada["hora_grupo"]
+    return f"la prueba empieza a las {entrada['hora']}" if hora_grupo and hora_grupo != entrada["hora"] else ""
+
+
+def contenido_aviso(jornada, suscripcion):
+    """Lo que ve un club en su aviso: solo sus atletas, con nombre, dorsal, categoría, MI y calle u orden.
+
+    Se construye campo a campo (sin resultado, puesto, licencia ni nacimiento) para que no pueda
+    colarse nada más.
     """
     entradas = []
     for p in jornada["pruebas"]:
@@ -120,8 +155,9 @@ def contenido_aviso(jornada, suscripcion):
                 "descripcion": p["descripcion"],
                 "grupo": g["nombre"],
                 "hora_grupo": g["hora"],
-                "atletas": [{"nombre": a["nombre"], "dorsal": a["dorsal"], "categoria": a["categoria"]}
-                            for a in sorted(atletas, key=_dorsal)],
+                "atletas": [{"nombre": a["nombre"], "dorsal": a["dorsal"], "categoria": a["categoria"],
+                             "mi": a.get("mi", ""), "calle": a.get("calle", ""), "orden": a.get("orden", "")}
+                            for a in sorted(atletas, key=_orden_salida)],
             })
     entradas.sort(key=lambda e: (_minutos(e["hora"]), _minutos(e["hora_grupo"]), e["descripcion"]))
     return {
@@ -179,9 +215,12 @@ def cuerpo_texto(contenido):
         "",
     ]
     for e in contenido["pruebas"]:
-        lineas.append(f"{e['hora']}  {e['descripcion']} - {e['grupo']} ({e['hora_grupo']})")
+        nota = nota_hora_prueba(e)
+        lineas.append(f"{e['hora']}  {e['descripcion']} - {e['grupo']} ({e['hora_grupo']})"
+                      + (f" - {nota}" if nota else ""))
         for a in e["atletas"]:
-            lineas.append(f"       {a['nombre']} (dorsal {a['dorsal']}, {a['categoria']})")
+            datos = [x for x in (texto_posicion(a), texto_mi(a)) if x]
+            lineas.append(f"       {a['nombre']} (dorsal {a['dorsal']}, {a['categoria']}) - {' - '.join(datos)}")
         lineas.append("")
     lineas.append("El PDF adjunto contiene lo mismo, listo para imprimir.")
     return "\n".join(lineas) + "\n"
@@ -205,16 +244,20 @@ def cuerpo_html(contenido):
         f'<p style="margin:0 0 16px;font-size:14px;"><b>Club:</b> {e(contenido["club"])}</p>',
     ]
     for p in contenido["pruebas"]:
+        nota = nota_hora_prueba(p)
         partes.append(
             '<div style="margin:0 0 14px;border-left:4px solid #1a5fb4;background:#eef4fb;padding:8px 12px;">'
             f'<div style="font-size:16px;"><b>{e(p["hora"])}</b> &nbsp;<b>{e(p["descripcion"])}</b></div>'
-            f'<div style="font-size:13px;color:#555;margin:2px 0 6px;">{e(p["grupo"])} &middot; {e(p["hora_grupo"])}</div>'
+            f'<div style="font-size:13px;color:#555;margin:2px 0 6px;">{e(p["grupo"])} &middot; {e(p["hora_grupo"])}'
+            + (f' &middot; {e(nota)}' if nota else '') + '</div>'
             '<table cellpadding="3" cellspacing="0" style="font-size:14px;border-collapse:collapse;">')
         for a in p["atletas"]:
             partes.append(
                 f'<tr><td style="width:56px;"><b>{e(str(a["dorsal"]))}</b></td>'
                 f'<td>{e(a["nombre"])}</td>'
-                f'<td style="color:#555;padding-left:12px;">{e(a["categoria"])}</td></tr>')
+                f'<td style="color:#555;padding-left:12px;">{e(a["categoria"])}</td>'
+                f'<td style="color:#555;padding-left:12px;">{e(texto_posicion(a))}</td>'
+                f'<td style="padding-left:12px;">{e(texto_mi(a))}</td></tr>')
         partes.append('</table></div>')
     partes.append('<p style="margin:16px 0 0;font-size:13px;color:#666;">'
                   'El PDF adjunto contiene lo mismo, listo para imprimir.</p></div></body></html>')

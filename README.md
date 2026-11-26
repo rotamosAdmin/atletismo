@@ -211,22 +211,26 @@ de nombre parecido, para detectar variantes del nombre que falten (p. ej. `A. Mo
 ### Qué lleva el PDF y el correo
 
 Por prueba en la que compite el club, ordenadas por hora: hora de la prueba, descripción, grupo con su
-hora, y los atletas **del club** con dorsal, nombre y categoría. No lleva MI, resultados, licencias ni
-atletas de otros clubes. El cuerpo del correo contiene exactamente lo mismo, en dos versiones dentro
+hora, y los atletas **del club** con dorsal, nombre, categoría, calle u orden de salida y MI (o
+«Sin MI»), ordenados por calle u orden como en la web. Si el grupo empieza a una hora distinta de la de la
+prueba, se indica «la prueba empieza a las X». No lleva resultados, puestos, licencias, fechas de
+nacimiento ni atletas de otros clubes. El PDF lleva en el pie «Página X de N» en todas las páginas y, a
+partir de la segunda, una cabecera con la jornada, la fecha y el club. El cuerpo del correo contiene exactamente lo mismo, en dos versiones dentro
 del mismo mensaje: una con formato (HTML sencillo: título de la jornada en grande, cada prueba
 resaltada con su hora en negrita, y los atletas en una tabla con el dorsal en negrita) y otra en texto
 plano, que es la que muestra un cliente de correo sin HTML:
 
 ```
 10:30  Longitud Sub 10 Masculino - Grupo A (10:30)
-       Tonó Pogaze Geveno (dorsal 144, S10)
+       Tonó Pogaze Geveno (dorsal 144, S10) - Orden 9 - MI 2.95
 ```
 
 ### Cuándo se envía
 
 - Solo con la jornada en **Lista de salida**; en curso o finalizada no se envía nada.
 - Una vez por jornada y club: al relanzar (p. ej. con resultados) no se reenvía si el PDF no cambia. Si
-  cambia una hora, una prueba o los atletas del club, se envía de nuevo.
+  cambia una hora, una prueba, los atletas del club, o la calle, el orden o la MI de alguno, se envía
+  de nuevo.
 - Lo enviado se anota en `.avisos/enviados.json` (local, no versionado). Un envío fallido no se anota y
   se reintenta en la siguiente publicación. Para forzar el reenvío a un club, borra su entrada. Al ser
   local, publicar desde otro ordenador reenvía los avisos de la jornada: por eso, con la publicación

@@ -4,7 +4,10 @@ import unicodedata
 
 from fpdf import FPDF
 
-ANCHOS = (22, 118, 40)  # dorsal, nombre, categoría (suman 180 mm: A4 con márgenes de 15 mm)
+from .avisos import nota_hora_prueba, texto_mi, texto_posicion
+
+# dorsal, atleta, categoría, calle/orden, MI (suman 180 mm: A4 con márgenes de 15 mm)
+ANCHOS = (16, 72, 18, 38, 36)
 ALTO_FILA = 7
 
 
@@ -27,12 +30,48 @@ def latin1(texto):
     return "".join(salida)
 
 
+def _ajustar(pdf, texto, ancho):
+    """Recorta el texto para que quepa en una celda de ese ancho (mm) con la fuente actual."""
+    texto = latin1(texto)
+    disponible = ancho - 2 * pdf.c_margin
+    while texto and pdf.get_string_width(texto) > disponible:
+        texto = texto[:-1]
+    return texto
+
+
 def _alto_bloque(entrada):
-    return ALTO_FILA * (2 + len(entrada["atletas"])) + 4  # títulos + cabecera + filas + hueco
+    lineas_titulo = 2 + (1 if nota_hora_prueba(entrada) else 0)  # prueba, grupo y nota de hora
+    return ALTO_FILA * (lineas_titulo + 1 + len(entrada["atletas"])) + 4  # + cabecera, filas y hueco
+
+
+class AvisoPDF(FPDF):
+    """A4 con pie «Página X de N» en todas las páginas y cabecera de la competición desde la segunda."""
+
+    def __init__(self, contenido):
+        super().__init__(orientation="P", unit="mm", format="A4")
+        self.contenido = contenido
+        self.alias_nb_pages()
+
+    def header(self):
+        if self.page_no() == 1:
+            return  # la primera página ya lleva el título completo
+        c = self.contenido
+        self.set_font("Helvetica", "", 9)
+        self.set_text_color(90, 90, 90)
+        self.cell(0, 6, latin1(f"{c['jornada']} {c['fecha']} Club: {c['club']}"), new_x="LMARGIN", new_y="NEXT")
+        self.set_text_color(0, 0, 0)
+        self.ln(3)
+
+    def footer(self):
+        self.set_y(-13)
+        self.set_font("Helvetica", "", 9)
+        self.set_text_color(90, 90, 90)
+        self.cell(0, 6, latin1(f"Página {self.page_no()} de {{nb}}"), align="C")
+        self.set_text_color(0, 0, 0)
 
 
 def generar_pdf(contenido):
-    pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf = AvisoPDF(contenido)
     pdf.set_compression(False)  # PDF pequeño; así su texto se puede comprobar en los tests
     pdf.set_margins(15, 15, 15)
     pdf.set_auto_page_break(True, margin=15)
@@ -55,15 +94,19 @@ def generar_pdf(contenido):
         pdf.set_font("Helvetica", "", 11)
         pdf.cell(0, ALTO_FILA, latin1(f"{entrada['grupo']} - {entrada['hora_grupo']}"),
                  new_x="LMARGIN", new_y="NEXT")
+        nota = nota_hora_prueba(entrada)
+        if nota:
+            pdf.cell(0, ALTO_FILA, latin1(nota), new_x="LMARGIN", new_y="NEXT")
         pdf.set_font("Helvetica", "B", 10)
         pdf.set_fill_color(225, 225, 225)
-        for ancho, titulo in zip(ANCHOS, ("Dorsal", "Atleta", "Categoría")):
+        for ancho, titulo in zip(ANCHOS, ("Dorsal", "Atleta", "Cat.", "Calle/Orden", "MI")):
             pdf.cell(ancho, ALTO_FILA, latin1(titulo), border=1, fill=True)
         pdf.ln(ALTO_FILA)
         pdf.set_font("Helvetica", "", 10)
         for a in entrada["atletas"]:
-            for ancho, valor in zip(ANCHOS, (a["dorsal"], a["nombre"], a["categoria"])):
-                pdf.cell(ancho, ALTO_FILA, latin1(valor), border=1)
+            valores = (a["dorsal"], a["nombre"], a["categoria"], texto_posicion(a), texto_mi(a))
+            for ancho, valor in zip(ANCHOS, valores):
+                pdf.cell(ancho, ALTO_FILA, _ajustar(pdf, valor, ancho), border=1)
             pdf.ln(ALTO_FILA)
         pdf.ln(4)
 
