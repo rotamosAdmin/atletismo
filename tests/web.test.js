@@ -102,3 +102,38 @@ test('Modo del botón: compartir solo si se puede compartir ficheros y el dispos
   assert.strictEqual(L.modoBoton(false, true), 'descargar'); // móvil sin la API
   assert.strictEqual(L.modoBoton(false, false), 'descargar');
 });
+
+test('Horas de un grupo: calentamiento, cámara, pista e inicio, con el inicio destacado', () => {
+  const g = { nombre: 'Serie 2', hora: '16:04', horario: { calentamiento: '15:24', camara: '15:54', pista: '15:59' } };
+  const horas = L.horasDe(g, { hora: '16:00' });
+  assert.deepStrictEqual(horas.map(h => [h.etiqueta, h.hora]),
+    [['Calentamiento', '15:24'], ['Cámara', '15:54'], ['Pista', '15:59'], ['Inicio', '16:04']]);
+  assert.deepStrictEqual(horas.map(h => !!h.destacado), [false, false, false, true]);
+});
+
+test('El inicio es el del grupo, y el de la prueba solo si el grupo no tiene hora', () => {
+  const horario = { calentamiento: '15:24', camara: '15:54', pista: '15:59' };
+  assert.strictEqual(L.horasDe({ hora: '16:04', horario }, { hora: '16:00' })[3].hora, '16:04');
+  assert.strictEqual(L.horasDe({ hora: '', horario }, { hora: '16:00' })[3].hora, '16:00');
+  assert.strictEqual(L.horasDe({ horario }, undefined), null);
+});
+
+test('Sin horario o con horario incompleto no hay horas', () => {
+  assert.strictEqual(L.horasDe({ hora: '16:04' }, {}), null);
+  assert.strictEqual(L.horasDe({ hora: '16:04', horario: {} }, {}), null);
+  assert.strictEqual(L.horasDe({ hora: '16:04', horario: { calentamiento: '15:24', camara: '15:54' } }, {}), null);
+  assert.strictEqual(L.horasDe(null, null), null);
+});
+
+test('Qué se muestra de los horarios según el estado de la jornada', () => {
+  const con = { hora: '16:04', horario: { calentamiento: '15:24', camara: '15:54', pista: '15:59' } };
+  const sin = { hora: '10:30' };
+  // PDF leído: horas en el grupo identificado y marca en el que no
+  assert.strictEqual(L.horarioDe({ horarios: 'ok' }, con, {}).tipo, 'horas');
+  assert.strictEqual(L.horarioDe({ horarios: 'ok' }, sin, {}).tipo, 'no_disponible');
+  // PDF no legible: ni horas ni marca por grupo (solo el aviso general, que pinta la interfaz)
+  assert.strictEqual(L.horarioDe({ horarios: 'error' }, sin, {}), null);
+  // sin PDF publicado: nada, ni marca ni aviso
+  assert.strictEqual(L.horarioDe({}, sin, {}), null);
+  assert.strictEqual(L.horarioDe({}, con, {}).tipo, 'horas');
+});

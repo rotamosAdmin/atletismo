@@ -2,11 +2,14 @@ import re
 
 import pytest
 
+from fam.club import Club
 from fam.lector import (
-    EstructuraDesconocida, UrlNoValida, extraer_jornada, leer_indice, leer_prueba, validar_url,
+    Descargador, EstructuraDesconocida, TAMANO_MAXIMO_PDF, UrlNoValida, extraer_jornada, leer_indice,
+    leer_prueba, url_horarios, validar_url,
 )
 from fam.texto import reparar
 from conftest import BASE, URL_14035, URL_14036, ObtenerFixtures, leer_fixture
+from pdfs_sinteticos import bloque, fila, pdf_horarios
 
 
 # 2.1 URL
@@ -154,3 +157,202 @@ def test_prueba_sin_atletas_publicados():
 def test_indice_sin_tabla():
     with pytest.raises(EstructuraDesconocida):
         leer_indice("<html><body>nada</body></html>")
+
+
+# --- 3.1 enlace del PDF de horarios y descarga de bytes ---------------------------------------------------
+
+def test_indice_con_enlace_de_horarios():
+    ind = leer_indice(leer_fixture("14035_index.html"))
+    assert ind["horarios_href"].endswith("modificado_jornadamenores_gallur_2026_11_21.pdf")
+
+
+def test_indice_sin_enlace_de_horarios():
+    html = re.sub(r'<div id="scheduleDiv">.*?</div>', "", leer_fixture("14036_index.html"), flags=re.S)
+    assert leer_indice(html)["horarios_href"] == ""
+
+
+@pytest.mark.parametrize("href,esperada", [
+    ("", None),
+    ("   ", None),
+    ("https://atletismomadrid.com/images/stories/ficheros/eventos/reglamentos/a_v3.pdf",
+     "https://atletismomadrid.com/images/stories/ficheros/eventos/reglamentos/a_v3.pdf"),
+    ("../../reglamentos/a.pdf",
+     "https://www.atletismomadrid.com/images/stories/ficheros/eventos/reglamentos/a.pdf"),
+    ("https://www.atletismomadrid.com/x/jabalina_2026-%2028-11-2026_v2.pdf?234",
+     "https://www.atletismomadrid.com/x/jabalina_2026-%2028-11-2026_v2.pdf?234"),
+])
+def test_url_de_horarios(href, esperada):
+    assert url_horarios(URL_14036, href) == esperada
+
+
+@pytest.mark.parametrize("href", [
+    "https://ejemplo.com/horarios.pdf",
+    "https://atletismomadrid.com.malo.example/horarios.pdf",
+    "file:///C:/secreto.pdf",
+    "ftp://www.atletismomadrid.com/horarios.pdf",
+])
+def test_url_de_horarios_de_otro_sitio_se_rechaza(href):
+    with pytest.raises(ValueError):
+        url_horarios(URL_14036, href)
+
+
+class RespuestaFalsa:
+    def __init__(self, trozos, estado=200):
+        self.trozos, self.estado = trozos, estado
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def raise_for_status(self):
+        if self.estado != 200:
+            raise OSError(f"{self.estado} Client Error")
+
+    def iter_content(self, tamano):
+        yield from self.trozos
+
+
+class SesionFalsa:
+    def __init__(self, respuesta):
+        self.respuesta, self.pedidas = respuesta, []
+
+    def get(self, url, **kw):
+        self.pedidas.append((url, kw))
+        return self.respuesta
+
+
+def test_descargar_bytes():
+    d = Descargador(pausa=0)
+    d._sesion = SesionFalsa(RespuestaFalsa([b"%PDF-", b"1.7"]))
+    assert d.bytes("https://www.atletismomadrid.com/a.pdf") == b"%PDF-1.7"
+    assert d._sesion.pedidas[0][1]["stream"] is True
+
+
+def test_descargar_bytes_con_error_http():
+    d = Descargador(pausa=0)
+    d._sesion = SesionFalsa(RespuestaFalsa([], estado=404))
+    with pytest.raises(OSError):
+        d.bytes("https://www.atletismomadrid.com/a.pdf")
+
+
+def test_descargar_bytes_con_tamano_excesivo():
+    d = Descargador(pausa=0)
+    d._sesion = SesionFalsa(RespuestaFalsa([b"x" * (TAMANO_MAXIMO_PDF // 2 + 1)] * 2))
+    with pytest.raises(ValueError, match="supera"):
+        d.bytes("https://www.atletismomadrid.com/a.pdf")
+
+
+# --- 3.2 horarios en la extracción -------------------------------------------------------------------------
+
+def pdf_de_event14():
+    """PDF sintético con una fila por cada grupo de «Longitud Sub 10 Masculino» (event14 de 14036)."""
+    filas = []
+    for g in leer_prueba(leer_fixture("14036_event14.html")):
+        h, m = (int(x) for x in g["hora"].split(":"))
+
+        def t(delta, h=h, m=m):
+            total = h * 60 + m + delta
+            return f"{total // 60:02d}:{total % 60:02d}"
+
+        filas.append(fila(g["nombre"], {"calentamiento": [t(-30)], "camara": [t(-5)], "pista": [t(-3)],
+                                        "inicio": [g["hora"]]}, ["Longitud Sub 10 Masculino"]))
+    return pdf_horarios([[bloque("cuatro", filas)]])
+
+
+def extraer_con(obtener_bytes, club=None, avisos=None, obtener=None):
+    avisos = avisos if avisos is not None else []
+    return extraer_jornada(URL_14036, obtener=obtener or ObtenerFixtures(), avisar=avisos.append,
+                           obtener_bytes=obtener_bytes, club=club)
+
+
+def test_extraer_con_horarios():
+    pedidas = []
+
+    def bytes_(url):
+        pedidas.append(url)
+        return pdf_de_event14()
+
+    j = extraer_con(bytes_)
+    assert pedidas == [j["horarios"]["url"]] and j["horarios"]["url"].endswith(".pdf")
+    assert j["horarios"]["estado"] == "ok"
+    assert (j["horarios"]["informe"]["total"], j["horarios"]["informe"]["identificados"]) == (6, 6)
+    grupo_a = j["pruebas"][0]["grupos"][0]
+    assert grupo_a["hora"] == "10:30"
+    assert grupo_a["horario"] == {"calentamiento": "10:00", "camara": "10:25", "pista": "10:27"}
+
+
+def test_extraer_destaca_los_grupos_sin_horarios_del_club_propio():
+    grupos = leer_prueba(leer_fixture("14036_event14.html"))
+    club_de_a = grupos[0]["atletas"][0]["club"]
+    pdf = pdf_horarios([[bloque("cuatro", [
+        fila(g["nombre"], {"calentamiento": ["09:00"], "camara": ["09:30"], "pista": ["09:35"],
+                           "inicio": ["23:59"]}, ["Longitud Sub 10 Masculino"]) for g in grupos])]])
+    j = extraer_con(lambda url: pdf, club=Club([club_de_a]))
+    sin = j["horarios"]["informe"]["sin_identificar"]
+    assert len(sin) == 6 and all("no coincide" in s["motivo"] for s in sin)
+    assert any(s["propio"] for s in sin) and not all(s["propio"] for s in sin)
+
+
+def test_pdf_con_error_de_descarga_no_impide_extraer():
+    def fallo(url):
+        raise OSError("404 Client Error: Not Found")
+
+    avisos = []
+    j = extraer_con(fallo, avisos=avisos)
+    assert j["horarios"]["estado"] == "error" and j["horarios"]["tipo"] == "descarga"
+    assert "404" in j["horarios"]["mensaje"]
+    assert [g["nombre"] for g in j["pruebas"][0]["grupos"]] == [f"Grupo {l}" for l in "ABCDEF"]
+    assert all("horario" not in g for p in j["pruebas"] for g in p["grupos"])
+    assert any(a.startswith("AVISO:") and "horarios" in a and "404" in a for a in avisos)
+
+
+def test_pdf_con_plantilla_desconocida():
+    pdf = pdf_horarios([[bloque("dos", [fila("Grupo A", {"acceso": ["09:40"], "inicio": ["10:00"]},
+                                             ["Jabalina (500g) Sub 14 Masculino"])])]])
+    j = extraer_con(lambda url: pdf)
+    assert (j["horarios"]["estado"], j["horarios"]["tipo"]) == ("error", "plantilla")
+    assert len(j["pruebas"]) == 1
+
+
+def test_pdf_corrupto():
+    j = extraer_con(lambda url: b"no es un pdf")
+    assert (j["horarios"]["estado"], j["horarios"]["tipo"]) == ("error", "pdf")
+
+
+def test_enlace_de_otro_sitio_no_se_descarga():
+    html = leer_fixture("14036_index.html").replace(
+        "https://www.atletismomadrid.com/images/stories/ficheros/eventos/reglamentos", "https://ejemplo.com/x")
+    pedidas = []
+    j = extraer_con(lambda url: pedidas.append(url) or b"", obtener=ObtenerFixtures({URL_14036: html}))
+    assert pedidas == []
+    assert (j["horarios"]["estado"], j["horarios"]["tipo"]) == ("error", "enlace")
+
+
+def test_sin_enlace_la_jornada_se_publica_sin_error():
+    html = re.sub(r'<div id="scheduleDiv">.*?</div>', "", leer_fixture("14036_index.html"), flags=re.S)
+    pedidas, avisos = [], []
+    j = extraer_con(lambda url: pedidas.append(url) or b"", avisos=avisos,
+                    obtener=ObtenerFixtures({URL_14036: html}))
+    assert j["horarios"] == {"estado": "no_publicado"} and pedidas == []
+    assert not any("horarios" in a for a in avisos)
+
+
+def test_descargador_inyectado_sin_bytes_no_lee_horarios():
+    j = extraer_jornada(URL_14036, obtener=ObtenerFixtures(), avisar=lambda m: None)
+    assert j["horarios"] == {"estado": "no_publicado"}
+
+
+def test_la_falta_de_pdfplumber_no_se_toma_por_un_pdf_malo(monkeypatch):
+    import builtins
+    original = builtins.__import__
+
+    def sin_pdfplumber(nombre, *a, **k):
+        if nombre == "pdfplumber":
+            raise ModuleNotFoundError("No module named 'pdfplumber'")
+        return original(nombre, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", sin_pdfplumber)
+    with pytest.raises(ModuleNotFoundError):
+        extraer_con(lambda url: pdf_de_event14())

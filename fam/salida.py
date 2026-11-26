@@ -35,6 +35,14 @@ CAMPOS_ATLETA_PUBLICOS = (
 )
 
 
+CAMPOS_HORARIO_PUBLICOS = ("calentamiento", "camara", "pista")
+
+
+def horario_publico(horario):
+    """Solo las tres horas del PDF (el inicio es la hora del grupo, que ya se publica)."""
+    return {k: horario[k] for k in CAMPOS_HORARIO_PUBLICOS}
+
+
 def es_finalizada(prueba):
     return "finaliz" in (prueba.get("estado") or "").lower()
 
@@ -76,6 +84,7 @@ def datos_publicos(jornada, club=None):
     sobre la jornada completa.
     """
     estado = estado_jornada(jornada)
+    estado_horarios = (jornada.get("horarios") or {}).get("estado")
     jornada = {**filtrar_por_club(jornada, club), "omitidas": jornada["omitidas"]}
     return {
         "id": jornada["id"],
@@ -85,6 +94,10 @@ def datos_publicos(jornada, club=None):
         "estado": estado,
         "extraido_en": jornada["extraido_en"],
         "fuente": jornada.get("url", ""),
+        # «ok» (PDF leído) o «error» (no se ha podido leer); nunca el informe ni los motivos del error.
+        # Sin PDF publicado no hay clave. Con alcance «club» permite marcar los grupos sin horarios aunque
+        # ningún otro grupo publicado los tenga.
+        **({"horarios": estado_horarios} if estado_horarios in ("ok", "error") else {}),
         "pruebas": [
             {
                 "evento": p["evento"],
@@ -97,6 +110,7 @@ def datos_publicos(jornada, club=None):
                         "nombre": g["nombre"],
                         "fecha": g["fecha"],
                         "hora": g["hora"],
+                        **({"horario": horario_publico(g["horario"])} if g.get("horario") else {}),
                         "atletas": [
                             {k: a.get(k, [] if k == "intentos" else "") for k in CAMPOS_ATLETA_PUBLICOS}
                             for a in g["atletas"]

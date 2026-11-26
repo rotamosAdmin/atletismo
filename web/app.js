@@ -91,10 +91,36 @@
     return lista.sort((x, y) => x.a.nombre.localeCompare(y.a.nombre, 'es'));
   }
 
+  /**
+   * Horas de un grupo: Calentamiento, Cámara, Pista e Inicio (esta última, la del grupo, destacada).
+   * Devuelve null si el grupo no tiene horario o está incompleto.
+   */
+  function horasDe(g, p) {
+    const h = g && g.horario;
+    const inicio = (g && g.hora) || (p && p.hora);
+    if (!h || !h.calentamiento || !h.camara || !h.pista || !inicio) return null;
+    return [
+      { clave: 'calentamiento', etiqueta: 'Calentamiento', hora: h.calentamiento },
+      { clave: 'camara', etiqueta: 'Cámara', hora: h.camara },
+      { clave: 'pista', etiqueta: 'Pista', hora: h.pista },
+      { clave: 'inicio', etiqueta: 'Inicio', hora: inicio, destacado: true },
+    ];
+  }
+
+  /**
+   * Qué mostrar de los horarios de un grupo: sus horas, la marca «no disponibles» (el PDF se leyó pero
+   * este grupo no se pudo identificar) o nada. Con el PDF no legible no hay marca por grupo: solo el aviso.
+   */
+  function horarioDe(jornada, g, p) {
+    const horas = horasDe(g, p);
+    if (horas) return { tipo: 'horas', horas };
+    return jornada && jornada.horarios === 'ok' ? { tipo: 'no_disponible' } : null;
+  }
+
   /** Aspecto del botón del fichero: «compartir» solo si el navegador puede compartir ficheros y el dispositivo es táctil. */
   const modoBoton = (puedeCompartir, tactil) => (puedeCompartir && tactil ? 'compartir' : 'descargar');
 
-  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, modoBoton, seleccionar, porHora, porAtleta };
+  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, modoBoton, seleccionar, porHora, porAtleta, horasDe, horarioDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = logica;
   if (typeof document === 'undefined') return;
 
@@ -150,6 +176,18 @@
   const etiquetaPosicion = a => (a.calle && a.calle !== '0') ? 'Calle ' + esc(a.calle) : (a.orden ? 'Orden ' + esc(a.orden) : '');
   const ordenNum = a => +(a.calle && a.calle !== '0' ? a.calle : a.orden) || 0;
 
+  const AVISO_HORARIOS = 'Error conectando con la Federación, recomendada verificación manual';
+  const MARCA_HORARIOS = 'Horarios específicos no disponibles';
+
+  /** Tira de horas del grupo, marca de «no disponibles» o nada, según horarioDe(). */
+  function htmlHorario(g, p) {
+    const h = horarioDe(st.jornada, g, p);
+    if (!h) return '';
+    if (h.tipo === 'no_disponible') return `<div class="nodisp"><span class="i" aria-hidden="true">!</span>${MARCA_HORARIOS}</div>`;
+    return `<div class="sched" role="group" aria-label="Horarios">${h.horas.map(x =>
+      `<div${x.destacado ? ' class="go"' : ''}><span class="l">${esc(x.etiqueta)}</span><span class="t">${esc(x.hora)}</span></div>`).join('')}</div>`;
+  }
+
   function render() {
     escribirHash();
     const list = $('list');
@@ -169,26 +207,29 @@
           : `<div class="empty">Elige un club para ver sus pruebas, o busca un atleta por nombre o dorsal.</div>`;
       return;
     }
+    const aviso = st.jornada.horarios === 'error'
+      ? `<div class="banner" role="alert"><span class="i" aria-hidden="true">!</span><div>${AVISO_HORARIOS}</div></div>` : '';
     if (st.vista === 'hora') {
-      list.innerHTML = porHora(sel).map(G => `
+      list.innerHTML = aviso + porHora(sel).map(G => `
       <section class="card">
         <div class="card-h"><div class="time">${esc(G.g.hora || G.p.hora)}</div>
           <div class="ev"><div class="ev-name">${esc(G.p.descripcion)}</div>
           <div class="ev-meta"><span class="grp">${esc(G.g.nombre)} - ${esc(G.g.hora || G.p.hora)}</span>${G.g.hora && G.g.hora !== G.p.hora ? 'la prueba empieza a las ' + esc(G.p.hora) : ''}</div></div></div>
+        ${htmlHorario(G.g, G.p)}
         <ul class="ath">${G.filas.slice().sort((x, y) => ordenNum(x.a) - ordenNum(y.a)).map(f => `
           <li><span class="bib">${esc(f.a.dorsal)}</span>
             <div class="who"><div class="n">${marcarTexto(f.a.nombre)}</div><div class="d">${esc(f.a.categoria)} · ${etiquetaPosicion(f.a)}${st.q ? ' · ' + esc(f.a.club) : ''}</div></div>
             ${htmlResultado(f)}</li>`).join('')}</ul>
       </section>`).join('');
     } else {
-      list.innerHTML = atletas.map(A => `
+      list.innerHTML = aviso + atletas.map(A => `
       <section class="card">
         <div class="ath-h"><span class="bib">${esc(A.a.dorsal)}</span>
           <div><div class="n">${marcarTexto(A.a.nombre)}</div><div class="d">${esc(A.a.categoria)} · ${esc(A.a.club)}</div></div></div>
         <ul class="evs">${A.filas.map(f => `
           <li><div class="time">${esc(f.g.hora || f.p.hora)}</div>
             <div class="ev"><div class="ev-name">${esc(f.p.descripcion)}</div><div class="ev-meta"><span class="grp">${esc(f.g.nombre)}</span>${etiquetaPosicion(f.a)}</div></div>
-            ${htmlResultado(f)}</li>`).join('')}</ul>
+            ${htmlResultado(f)}${htmlHorario(f.g, f.p)}</li>`).join('')}</ul>
       </section>`).join('');
     }
   }

@@ -1,0 +1,579 @@
+{
+ "id": "14038",
+ "nombre": "Jornada de Menores 8 Gallur",
+ "fecha": "29/11/2026",
+ "pruebas": [
+  {
+   "evento": "event15",
+   "descripcion": "Peso (3kg) Sub 14 Femenino",
+   "hora": "10:00",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "10:00"
+    },
+    {
+     "nombre": "Grupo B",
+     "hora": "11:00"
+    },
+    {
+     "nombre": "Grupo C",
+     "hora": "12:00"
+    },
+    {
+     "nombre": "Grupo D",
+     "hora": "13:00"
+    },
+    {
+     "nombre": "Grupo E",
+     "hora": "14:00"
+    }
+   ]
+  },
+  {
+   "evento": "event16",
+   "descripcion": "Peso (3kg) Sub 14 Masculino",
+   "hora": "10:00",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "10:00"
+    },
+    {
+     "nombre": "Grupo B",
+     "hora": "11:00"
+    },
+    {
+     "nombre": "Grupo C",
+     "hora": "12:00"
+    },
+    {
+     "nombre": "Grupo D",
+     "hora": "13:00"
+    },
+    {
+     "nombre": "Grupo E",
+     "hora": "14:00"
+    }
+   ]
+  },
+  {
+   "evento": "event13",
+   "descripcion": "Longitud Sub 12 Femenino",
+   "hora": "10:30",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "10:30"
+    },
+    {
+     "nombre": "Grupo F",
+     "hora": "10:30"
+    },
+    {
+     "nombre": "Grupo B",
+     "hora": "11:10"
+    },
+    {
+     "nombre": "Grupo G",
+     "hora": "11:10"
+    },
+    {
+     "nombre": "Grupo C",
+     "hora": "11:50"
+    },
+    {
+     "nombre": "Grupo H",
+     "hora": "11:50"
+    },
+    {
+     "nombre": "Grupo D",
+     "hora": "12:30"
+    },
+    {
+     "nombre": "Grupo I",
+     "hora": "12:30"
+    },
+    {
+     "nombre": "Grupo E",
+     "hora": "13:10"
+    },
+    {
+     "nombre": "Grupo J",
+     "hora": "13:10"
+    }
+   ]
+  },
+  {
+   "evento": "event14",
+   "descripcion": "Longitud Sub 12 Masculino",
+   "hora": "10:30",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "10:30"
+    },
+    {
+     "nombre": "Grupo F",
+     "hora": "10:30"
+    },
+    {
+     "nombre": "Grupo B",
+     "hora": "11:10"
+    },
+    {
+     "nombre": "Grupo G",
+     "hora": "11:10"
+    },
+    {
+     "nombre": "Grupo C",
+     "hora": "11:50"
+    },
+    {
+     "nombre": "Grupo H",
+     "hora": "11:50"
+    },
+    {
+     "nombre": "Grupo D",
+     "hora": "12:30"
+    },
+    {
+     "nombre": "Grupo I",
+     "hora": "12:30"
+    },
+    {
+     "nombre": "Grupo E",
+     "hora": "13:10"
+    },
+    {
+     "nombre": "Grupo J",
+     "hora": "13:10"
+    }
+   ]
+  },
+  {
+   "evento": "event12",
+   "descripcion": "60m vallas (0,84) Sub 14 Masculino",
+   "hora": "10:35",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "10:35"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "10:37"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "10:39"
+    }
+   ]
+  },
+  {
+   "evento": "event11",
+   "descripcion": "60m vallas (0,762) Sub 14 Femenino",
+   "hora": "10:45",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "10:45"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "10:47"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "10:49"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "10:51"
+    },
+    {
+     "nombre": "Serie 5",
+     "hora": "10:54"
+    },
+    {
+     "nombre": "Serie 6",
+     "hora": "10:56"
+    }
+   ]
+  },
+  {
+   "evento": "event2",
+   "descripcion": "50m Sub 8 Femenino",
+   "hora": "11:00",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "11:00"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "11:01"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "11:03"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "11:04"
+    },
+    {
+     "nombre": "Serie 5",
+     "hora": "11:06"
+    }
+   ]
+  },
+  {
+   "evento": "event3",
+   "descripcion": "50m Sub 8 Masculino",
+   "hora": "11:08",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "11:08"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "11:09"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "11:11"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "11:12"
+    },
+    {
+     "nombre": "Serie 5",
+     "hora": "11:14"
+    }
+   ]
+  },
+  {
+   "evento": "event1",
+   "descripcion": "50m Sub 10 Femenino",
+   "hora": "11:16",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "11:16"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "11:17"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "11:19"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "11:20"
+    },
+    {
+     "nombre": "Serie 5",
+     "hora": "11:22"
+    },
+    {
+     "nombre": "Serie 6",
+     "hora": "11:23"
+    },
+    {
+     "nombre": "Serie 7",
+     "hora": "11:25"
+    },
+    {
+     "nombre": "Serie 8",
+     "hora": "11:26"
+    },
+    {
+     "nombre": "Serie 9",
+     "hora": "11:28"
+    }
+   ]
+  },
+  {
+   "evento": "event4",
+   "descripcion": "50m Sub 10 Masculino",
+   "hora": "11:30",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "11:30"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "11:31"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "11:33"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "11:34"
+    },
+    {
+     "nombre": "Serie 5",
+     "hora": "11:36"
+    },
+    {
+     "nombre": "Serie 6",
+     "hora": "11:37"
+    },
+    {
+     "nombre": "Serie 7",
+     "hora": "11:39"
+    },
+    {
+     "nombre": "Serie 8",
+     "hora": "11:40"
+    }
+   ]
+  },
+  {
+   "evento": "event5",
+   "descripcion": "60m Sub 12 Femenino",
+   "hora": "11:42",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "11:42"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "11:43"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "11:45"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "11:46"
+    },
+    {
+     "nombre": "Serie 5",
+     "hora": "11:48"
+    },
+    {
+     "nombre": "Serie 6",
+     "hora": "11:49"
+    },
+    {
+     "nombre": "Serie 7",
+     "hora": "11:51"
+    },
+    {
+     "nombre": "Serie 8",
+     "hora": "11:52"
+    },
+    {
+     "nombre": "Serie 9",
+     "hora": "11:54"
+    },
+    {
+     "nombre": "Serie 10",
+     "hora": "11:55"
+    },
+    {
+     "nombre": "Serie 11",
+     "hora": "11:57"
+    },
+    {
+     "nombre": "Serie 12",
+     "hora": "11:58"
+    },
+    {
+     "nombre": "Serie 13",
+     "hora": "12:00"
+    },
+    {
+     "nombre": "Serie 14",
+     "hora": "12:01"
+    },
+    {
+     "nombre": "Serie 15",
+     "hora": "12:03"
+    }
+   ]
+  },
+  {
+   "evento": "event8",
+   "descripcion": "60m Sub 12 Masculino",
+   "hora": "12:05",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "12:05"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "12:06"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "12:08"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "12:09"
+    },
+    {
+     "nombre": "Serie 5",
+     "hora": "12:11"
+    },
+    {
+     "nombre": "Serie 6",
+     "hora": "12:12"
+    },
+    {
+     "nombre": "Serie 7",
+     "hora": "12:14"
+    },
+    {
+     "nombre": "Serie 8",
+     "hora": "12:15"
+    },
+    {
+     "nombre": "Serie 9",
+     "hora": "12:17"
+    }
+   ]
+  },
+  {
+   "evento": "event6",
+   "descripcion": "60m Sub 14 Femenino",
+   "hora": "12:19",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "12:19"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "12:21"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "12:23"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "12:25"
+    },
+    {
+     "nombre": "Serie 5",
+     "hora": "12:27"
+    },
+    {
+     "nombre": "Serie 6",
+     "hora": "12:29"
+    },
+    {
+     "nombre": "Serie 7",
+     "hora": "12:31"
+    },
+    {
+     "nombre": "Serie 8",
+     "hora": "12:33"
+    },
+    {
+     "nombre": "Serie 9",
+     "hora": "12:35"
+    },
+    {
+     "nombre": "Serie 10",
+     "hora": "12:37"
+    },
+    {
+     "nombre": "Serie 11",
+     "hora": "12:39"
+    },
+    {
+     "nombre": "Serie 12",
+     "hora": "12:41"
+    },
+    {
+     "nombre": "Serie 13",
+     "hora": "12:43"
+    }
+   ]
+  },
+  {
+   "evento": "event9",
+   "descripcion": "60m Sub 14 Masculino",
+   "hora": "12:45",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "12:45"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "12:47"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "12:49"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "12:51"
+    },
+    {
+     "nombre": "Serie 5",
+     "hora": "12:53"
+    }
+   ]
+  },
+  {
+   "evento": "event7",
+   "descripcion": "60m Sub 16 Femenino",
+   "hora": "12:55",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "12:55"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "12:57"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "13:00"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "13:02"
+    }
+   ]
+  },
+  {
+   "evento": "event10",
+   "descripcion": "60m Sub 16 Masculino",
+   "hora": "13:05",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "13:05"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "13:07"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "13:10"
+    }
+   ]
+  }
+ ]
+}

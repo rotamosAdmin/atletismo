@@ -3,11 +3,12 @@
 import re
 import time
 from datetime import datetime, timezone
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup, Comment
 
+from .horarios import PdfIlegible, PlantillaDesconocida, asignar, leer_pdf
 from .texto import reparar
 
 PATRON_URL = re.compile(
@@ -16,6 +17,8 @@ PATRON_URL = re.compile(
 VERSION_PLANTILLA = "2"
 USER_AGENT = "Mozilla/5.0 (compatible; atletismo-planning/1.0)"
 PAUSA_SEGUNDOS = 1.0
+TAMANO_MAXIMO_PDF = 10 * 1024 * 1024   # bytes
+SITIO_FAM = "atletismomadrid.com"
 
 # Texto de cabecera -> campo del atleta
 COLUMNAS = {
@@ -63,14 +66,33 @@ class Descargador:
         self._sesion = requests.Session()
         self._sesion.headers["User-Agent"] = USER_AGENT
 
-    def __call__(self, url):
+    def _esperar(self):
         espera = self._ultima + self.pausa - time.monotonic()
         if espera > 0:
             time.sleep(espera)
+
+    def __call__(self, url):
+        self._esperar()
         try:
             r = self._sesion.get(url, timeout=30)
             r.raise_for_status()
             return r.content.decode("utf-8", errors="replace")
+        finally:
+            self._ultima = time.monotonic()
+
+    def bytes(self, url):
+        """Descarga un fichero binario (el PDF de horarios) con la misma pausa y un tamaño máximo."""
+        self._esperar()
+        try:
+            with self._sesion.get(url, timeout=30, stream=True) as r:
+                r.raise_for_status()
+                partes, total = [], 0
+                for trozo in r.iter_content(64 * 1024):
+                    total += len(trozo)
+                    if total > TAMANO_MAXIMO_PDF:
+                        raise ValueError(f"el fichero supera {TAMANO_MAXIMO_PDF // (1024 * 1024)} MB")
+                    partes.append(trozo)
+                return b"".join(partes)
         finally:
             self._ultima = time.monotonic()
 
@@ -125,6 +147,9 @@ def leer_indice(html, reparaciones=None):
             }
         )
 
+    enlace_horarios = soup.find(id="scheduleA")
+    horarios_href = (enlace_horarios.get("href") or "").strip() if enlace_horarios else ""
+
     # Fecha de la jornada: la más frecuente entre sus pruebas (a igualdad, la más temprana),
     # para que una prueba con la fecha mal puesta en la FAM no cambie la de la jornada.
     fechas = [p["fecha"] for p in pruebas if p["fecha"]]
@@ -134,8 +159,25 @@ def leer_indice(html, reparaciones=None):
         "lugar": lugar,
         "fecha": fecha,
         "version_plantilla": version_plantilla(soup),
+        "horarios_href": horarios_href,
         "pruebas": pruebas,
     }
+
+
+def url_horarios(url_indice, href):
+    """URL absoluta del PDF de horarios, o None si el índice no lo enlaza.
+
+    Solo se acepta un enlace http(s) del propio sitio de la FAM; otro destino lanza ``ValueError``.
+    """
+    href = (href or "").strip()
+    if not href:
+        return None
+    destino = urljoin(url_indice, href)
+    partes = urlparse(destino)
+    host = (partes.hostname or "").lower()
+    if partes.scheme not in ("http", "https") or not (host == SITIO_FAM or host.endswith("." + SITIO_FAM)):
+        raise ValueError(f"el enlace de horarios no es del sitio de la FAM: {destino}")
+    return destino
 
 
 def _clave_fecha(fecha):
@@ -235,10 +277,51 @@ def _leer_atleta(celdas, columnas, reparaciones):
     return atleta
 
 
-def extraer_jornada(url, obtener=None, avisar=print):
-    """Extrae la jornada completa. ``obtener(url) -> html`` permite inyectar la descarga."""
+def _leer_horarios(indice, url, pruebas, obtener_bytes, club, avisar):
+    """Lee el PDF de horarios, escribe ``grupo["horario"]`` en las pruebas y devuelve el estado.
+
+    Estados: ``no_publicado`` (el índice no enlaza ningún PDF), ``error`` (no se ha podido descargar
+    o leer) y ``ok`` (con el informe de grupos identificados). Un fallo del PDF nunca interrumpe la
+    extracción; la falta de la librería de PDF sí (es un problema local, no de la Federación).
+    """
+    try:
+        destino = url_horarios(url, indice.get("horarios_href"))
+    except ValueError as e:
+        avisar(f"AVISO: no se han podido leer los horarios (enlace): {e}")
+        return {"estado": "error", "url": indice.get("horarios_href", ""), "tipo": "enlace", "mensaje": str(e)}
+    if destino is None or obtener_bytes is None:
+        return {"estado": "no_publicado"}
+
+    tipo = "descarga"
+    try:
+        datos = obtener_bytes(destino)
+        tipo = "pdf"
+        filas = leer_pdf(datos)
+    except ImportError:
+        raise
+    except PlantillaDesconocida as e:
+        tipo, mensaje = "plantilla", str(e)
+    except PdfIlegible as e:
+        mensaje = str(e)
+    except Exception as e:  # descarga fallida, 404, tiempo agotado o un PDF que la librería no entiende
+        mensaje = f"{type(e).__name__}: {e}"
+    else:
+        return {"estado": "ok", "url": destino, "informe": asignar({"pruebas": pruebas}, filas, club)}
+    avisar(f"AVISO: no se han podido leer los horarios ({tipo}): {mensaje}")
+    return {"estado": "error", "url": destino, "tipo": tipo, "mensaje": mensaje}
+
+
+def extraer_jornada(url, obtener=None, avisar=print, obtener_bytes=None, club=None):
+    """Extrae la jornada completa. ``obtener(url) -> html`` permite inyectar la descarga.
+
+    ``obtener_bytes(url) -> bytes`` descarga el PDF de horarios; por defecto es el método ``bytes`` del
+    descargador (si no tiene, no se leen horarios). ``club`` solo sirve para destacar en el informe los
+    grupos sin horarios del club propio.
+    """
     id_jornada = validar_url(url)
     obtener = obtener or Descargador()
+    if obtener_bytes is None:
+        obtener_bytes = getattr(obtener, "bytes", None)
     reparaciones = []
 
     indice = leer_indice(obtener(url), reparaciones)
@@ -274,6 +357,8 @@ def extraer_jornada(url, obtener=None, avisar=print):
             }
         )
 
+    horarios = _leer_horarios(indice, url, pruebas, obtener_bytes, club, avisar)
+
     for r in reparaciones:
         avisar(f"Reparado: {r['original']!r} -> {r['reparado']!r}")
 
@@ -287,4 +372,5 @@ def extraer_jornada(url, obtener=None, avisar=print):
         "pruebas": pruebas,
         "omitidas": omitidas,
         "reparaciones": reparaciones,
+        "horarios": horarios,
     }

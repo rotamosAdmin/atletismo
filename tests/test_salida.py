@@ -3,7 +3,9 @@ import json
 
 from fam.club import Club
 from fam.lector import extraer_jornada
-from fam.salida import datos_publicos, escribir_jornada, jornadas_a_retirar, retirar_jornadas
+from fam.salida import (
+    datos_publicos, escribir_jornada, jornadas_a_retirar, problemas_privacidad, retirar_jornadas,
+)
 from conftest import BASE, URL_14035, URL_14036, ObtenerFixtures, leer_fixture
 
 
@@ -170,3 +172,58 @@ def test_sin_indice_o_con_fechas_no_validas_no_se_retira_nada(tmp_path):
     web = _web_con_jornadas(tmp_path / "web", {"1": "sin fecha", "2": "21/11/2026"})
     assert jornadas_a_retirar(web, "28/11/2026") == ["2"]  # la de fecha no válida se conserva
     assert jornadas_a_retirar(web, "fecha rara") == []
+
+
+# --- horarios de calentamiento, cámara y pista --------------------------------------------------------
+
+def _con_horarios(obtener_bytes):
+    from test_lector import pdf_de_event14  # PDF sintético de event14 (Longitud Sub 10 Masculino)
+    return extraer_jornada(URL_14036, obtener=ObtenerFixtures(), avisar=lambda m: None,
+                           obtener_bytes=obtener_bytes or (lambda url: pdf_de_event14()))
+
+
+def test_horarios_publicados_por_grupo_sin_informe_ni_inicio(tmp_path):
+    j = _con_horarios(None)
+    escribir_jornada(j, tmp_path)
+    texto = (tmp_path / "jornadas" / "14036.json").read_text(encoding="utf-8")
+    datos = json.loads(texto)
+    assert datos["pruebas"][0]["grupos"][0]["horario"] == {
+        "calentamiento": "10:00", "camara": "10:25", "pista": "10:27"}
+    assert all(set(g["horario"]) == {"calentamiento", "camara", "pista"}
+               for p in datos["pruebas"] for g in p["grupos"])
+    assert datos["horarios"] == "ok" and '"informe"' not in texto and "sin fila en el PDF" not in texto
+    assert problemas_privacidad(tmp_path) == []
+
+
+def test_alcance_club_conserva_el_horario_de_sus_grupos():
+    j = _con_horarios(None)
+    publicos = datos_publicos(j, SPRINT)
+    grupos = [g for p in publicos["pruebas"] for g in p["grupos"]]
+    assert grupos and all("horario" in g for g in grupos)
+    assert len(grupos) < len([g for p in j["pruebas"] for g in p["grupos"]])
+
+
+def test_grupo_sin_identificar_no_lleva_horario():
+    j = _con_horarios(None)
+    del j["pruebas"][0]["grupos"][2]["horario"]
+    grupos = datos_publicos(j)["pruebas"][0]["grupos"]
+    assert "horario" not in grupos[2] and "horario" in grupos[0]
+
+
+def test_pdf_ilegible_solo_publica_la_marca_de_error(tmp_path):
+    def fallo(url):
+        raise OSError("404 Client Error: secreto-del-error")
+
+    j = _con_horarios(fallo)
+    escribir_jornada(j, tmp_path)
+    texto = (tmp_path / "jornadas" / "14036.json").read_text(encoding="utf-8")
+    datos = json.loads(texto)
+    assert datos["horarios"] == "error"
+    assert '"horario"' not in texto
+    assert "secreto-del-error" not in texto and "404" not in texto
+
+
+def test_sin_pdf_no_hay_marca_de_error():
+    j = extraer_jornada(URL_14036, obtener=ObtenerFixtures(), avisar=lambda m: None)
+    assert j["horarios"]["estado"] == "no_publicado"
+    assert "horarios" not in datos_publicos(j)

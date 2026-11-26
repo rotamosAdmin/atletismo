@@ -24,7 +24,34 @@ def cargar_config(ruta):
     faltan = [c for c in CAMPOS if not isinstance(datos, dict) or datos.get(c) in (None, "")]
     if faltan:
         raise CorreoNoConfigurado(f"{ruta.name} no tiene los campos: {', '.join(faltan)}.")
+    # «soporte» (direcciones del servicio técnico) es opcional; si está, debe ser una lista de textos.
+    soporte = datos.get("soporte")
+    if soporte is not None and (not isinstance(soporte, list)
+                                or not all(isinstance(d, str) and d.strip() for d in soporte)):
+        raise CorreoNoConfigurado(f"{ruta.name}: «soporte» debe ser una lista de direcciones de correo.")
     return datos
+
+
+CAMPOS_SECRETOS = ("contrasena", "usuario")
+
+
+def sin_secretos(texto, config):
+    """Sustituye por «***» la contraseña y el usuario si un mensaje de error los repitiera.
+
+    Los valores de correo.json no deben llegar nunca a la salida. Ningún mensaje propio los incluye;
+    esto cubre el texto de excepciones de las librerías.
+    """
+    texto = str(texto)
+    for campo in CAMPOS_SECRETOS:
+        valor = (config or {}).get(campo) if isinstance(config, dict) else None
+        if isinstance(valor, str) and valor:
+            texto = texto.replace(valor, "***")
+    return texto
+
+
+def destinos_soporte(config):
+    """Direcciones del servicio técnico (campo opcional «soporte» de correo.json); puede no haber ninguna."""
+    return [d.strip() for d in config.get("soporte") or []]
 
 
 def construir_mensaje(config, destinos, asunto, cuerpo, pdf, nombre_pdf, cuerpo_html=None):
@@ -40,6 +67,16 @@ def construir_mensaje(config, destinos, asunto, cuerpo, pdf, nombre_pdf, cuerpo_
     if cuerpo_html:
         msg.add_alternative(cuerpo_html, subtype="html")
     msg.add_attachment(pdf, maintype="application", subtype="pdf", filename=nombre_pdf)
+    return msg
+
+
+def construir_mensaje_texto(config, destinos, asunto, cuerpo):
+    """Mensaje de solo texto y sin adjuntos (el aviso al servicio técnico)."""
+    msg = EmailMessage()
+    msg["From"] = config["remitente"]
+    msg["To"] = ", ".join(destinos)
+    msg["Subject"] = asunto
+    msg.set_content(cuerpo)
     return msg
 
 

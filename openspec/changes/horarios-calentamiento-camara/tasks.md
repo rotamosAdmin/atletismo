@@ -1,0 +1,48 @@
+# Tasks
+
+## 1. Lectura del PDF de horarios
+
+- [x] 1.1 Añadir `pdfplumber` a `requirements.txt` y verificar que `pip install -r requirements.txt` termina bien y que `python -c "import pdfplumber"` funciona.
+- [x] 1.2 Copiar a `tests/fixtures/` los PDFs de las jornadas 14042 y 14038 (`horarios_14042.pdf`, `horarios_14038.pdf`) y generar con `fpdf2` en los tests PDFs sintéticos pequeños con la misma estructura de líneas (plantilla de dos columnas «Acceso»/«Inicio», celda de calentamiento con dos valores, horas fuera de orden); verificar que los ficheros existen y que ningún PDF contiene datos personales.
+- [x] 1.3 Crear `fam/horarios.py` con `leer_pdf(bytes) -> filas` (columnas por el texto de la cabecera, celdas combinadas por las líneas de cada columna, páginas de continuación heredando las columnas, horas como lista por celda) y `PlantillaDesconocida`; verificar en `tests/test_horarios.py`: 14042 devuelve 33 filas de grupo con «Serie 2 de 800m Femenino = 15:24/15:54/15:59/16:04», las cuatro pruebas de peso comparten «Grupo B = 18:15/18:20/18:25/18:55» y cada «Grupo A» conserva el suyo; 14038 lee las series de las páginas de continuación (incluida la primera fila de cada página); la plantilla de dos columnas lanza `PlantillaDesconocida`; un fichero que no es PDF lanza error de lectura.
+
+## 2. Asignación y validación
+
+- [x] 2.1 Implementar en `fam/horarios.py` `asignar(jornada, filas) -> informe` con clave `(descripción, grupo)` normalizada sin acentos ni mayúsculas; escribe `grupo["horario"]` solo si cada celda tiene un valor, el inicio coincide con `grupo["hora"]` y las horas no van hacia atrás; verificar en `tests/test_horarios.py` los casos: mismo «Grupo A» en dos pruebas con horarios distintos, inicio que no coincide, celda `11:00`/`10:00` (14038, «Longitud Sub 12 - Grupo F»), horas fuera de orden y grupo sin fila; en cada caso el grupo queda sin `horario` y el informe da el motivo.
+- [x] 2.4 Hacer que el informe indique identificados/total, la lista de grupos sin identificar con su motivo y las filas del PDF sin grupo, y que marque los grupos con atletas del club propio (`club.es_propio`); verificar con 14042 (33 de 33, lista vacía) y 14038 (grupo F listado como del club cuando hay atletas del club).
+
+## 3. Integración en la extracción
+
+- [x] 3.1 En `fam/lector.py`, leer el enlace `#scheduleA` del índice y añadir a `Descargador` una descarga de bytes (misma pausa y User-Agent, solo `http(s)` del mismo sitio, máximo 10 MB); verificar con los índices de `tests/fixtures/` (el de 14035 tiene el enlace) y con un índice sin enlace.
+- [x] 3.2 En `extraer_jornada`, aceptar `obtener_bytes` inyectable, leer y asignar los horarios y dejar `jornada["horarios"]` con estado `ok`, `error` o `no_publicado`; el error de la librería ausente no se captura; verificar en `tests/test_lector.py`: jornada con PDF (grupos con `horario`), 404, plantilla desconocida, fichero corrupto y sin enlace; en todos la jornada se extrae completa.
+- [x] 3.3 En `fam/__main__.py`, imprimir el resumen de horarios (identificados/total y grupos sin identificar con el motivo, avisando con `AVISO:` los del club propio y los fallos de lectura); verificar ejecutando `python -m fam` contra la jornada 14042 con la descarga inyectada o real: «33 de 33 grupos» y, forzando un 404, el aviso y la publicación sin horarios.
+
+## 4. Datos públicos
+
+- [x] 4.1 En `fam/salida.py`, incluir `horario` en cada grupo y `horarios: "ok" | "error"` en la jornada (sin clave si no hay PDF; nunca los motivos ni el informe); `filtrar_por_club` conserva el `horario` de los grupos que mantiene; verificar en `tests/test_salida.py` con alcance «club» y «todos», y que `problemas_privacidad` sigue sin detectar nada en los JSON generados.
+
+## 5. Web
+
+- [x] 5.1 En la lógica pura de `web/app.js`, añadir `horasDe(grupo)` (lista ordenada Calentamiento, Cámara, Pista, Inicio con el inicio marcado como destacado, o `null` si no hay horario) y exportarla; verificar en `tests/web.test.js` con grupo con horario, sin horario y con campos parciales, y `node --test tests/web.test.js` en verde.
+- [x] 5.2 Pintar la tira bajo la cabecera de cada grupo (vista por hora) y bajo cada prueba (vista por atleta), la marca «Horarios específicos no disponibles» en los grupos sin horario cuando `horarios` es `ok` y el aviso «Error conectando con la Federación, recomendada verificación manual» al inicio de la lista cuando `horarios` es `error` (sin marca por grupo); no mostrar nada si la jornada no tiene horarios ni error; verificar abriendo la web con datos de ejemplo de los cuatro casos.
+- [x] 5.3 Añadir a `web/style.css` `.sched`, `.nodisp`, `.banner` y el icono `.i` con las variables de color existentes (modo claro y oscuro) y 2×2 por debajo de 340 px; verificar a 360 y 320 px que no hay desplazamiento horizontal, que «Calentamiento» cabe completo y que el contraste de las marcas es suficiente en modo oscuro.
+- [x] 5.4 Regenerar el fichero compartible de una jornada de ejemplo con horarios y verificar que se ve igual que la web y que no aparece el botón de compartir; `pytest tests/test_web.py` en verde.
+
+## 6. Aviso por correo
+
+- [x] 6.1 En `fam/avisos.py`, añadir `horario` a cada entrada de `contenido_aviso` y `horarios_error` al contenido; mostrar en el cuerpo de texto la línea `Calentamiento 15:24 - Cámara 15:54 - Pista 15:59 - Inicio 16:04`, en el HTML la tira con estilos en línea y sin imágenes, y las marcas «Horarios específicos no disponibles» y «Error conectando con la Federación, recomendada verificación manual» (con símbolo en texto); verificar en `tests/test_avisos.py` que texto y HTML llevan las mismas horas, que con error no hay marca por grupo y que sigue sin colarse ningún dato (resultado, puesto, licencia, nacimiento).
+- [x] 6.2 En `fam/aviso_pdf.py`, añadir la línea de horarios bajo el grupo y las marcas como recuadro gris con borde y «(!)» en negrita; contar la línea extra en `_alto_bloque`; verificar en `tests/test_avisos.py` (texto del PDF, que se mantiene sin comprimir) que aparecen las horas y las dos marcas, y generando un PDF de varias páginas que ninguna prueba se parte entre páginas.
+- [x] 6.3 Comprobar que la huella (`resumen`) incluye el `horario` de cada grupo y `horarios_error`, sin tocar el registro de envíos; verificar en `tests/test_avisos.py`: horarios corregidos (reenvía), primer aviso con error (envía con el aviso), fallo posterior tras un aviso con horarios (reenvía con el aviso de error), el mismo error repetido (no reenvía), recuperación tras un error (reenvía completo) y un registro anterior a este cambio (se reenvía una vez, porque el contenido ha cambiado).
+- [x] 6.4 Implementar el aviso al servicio técnico: campo opcional `soporte` (lista de textos) en `correo.json` validado en `fam/correo.py` sin exigirlo al resto del correo, mensaje con jornada, URL del índice, URL del PDF, tipo de error y la indicación de verificar la integración con la FAM (sin datos de atletas ni clubes), envío tras publicar y tras los avisos a los clubes, una vez por jornada y error con la clave `<jornada>|soporte` del registro (huella de tipo de error y URL del PDF), en cualquier estado de la jornada y aunque no haya clubes suscritos, y sin enviar con `--simular-avisos` ni `--sin-avisos` (se muestra que se avisaría); verificar en `tests/test_avisos.py` con un envío simulado: error (envía), mismo error (no repite), error distinto (envía), sin `soporte` (informa y continúa), envío fallido (informa, no se registra y la publicación y los avisos a los clubes siguen), simulación y sin avisos (no envía), y que el cuerpo no contiene nombres, dorsales ni clubes.
+- [x] 6.5 Añadir `soporte` con una dirección ficticia a `correo.ejemplo.json` y verificar que `cargar_config` sigue aceptando un `correo.json` sin esa clave; añadir la dirección real del servicio técnico al `correo.json` local (fichero no versionado) y verificar que `git status` no lo muestra y que `problemas_privacidad` no detecta nada en `web/`.
+
+- [x] 6.6 Garantizar que ningún valor de `correo.json` llega a la salida: mensajes de `cargar_config` solo con nombres de campo, fallos de envío mostrados como tipo de excepción sin volcar la configuración y ningún `print` de la configuración; verificar en `tests/test_avisos.py` y `tests/test_correo.py` con una contraseña centinela (p. ej. `CENTINELA-123`) que no aparece en la salida capturada de: configuración incompleta, JSON inválido, autenticación rechazada (SMTP simulado), simulación y envío normal; y que `correo.ejemplo.json` solo tiene valores ficticios.
+
+## 7. Documentación e integración
+
+- [x] 7.1 Documentar en el README los horarios (de dónde salen, cuándo no se muestran, las dos marcas, que la hora de inicio sigue siendo la de la FAM, la plantilla reconocida, que cambiar el PDF reenvía el aviso y el aviso al servicio técnico con su campo `soporte` en `correo.json`); verificar que el texto coincide con el comportamiento de las tareas 2, 3 y 6; documentar también cómo probar el aviso técnico (forzando un 404 con `--simular-avisos`).
+- [ ] 7.2 Ejecutar `pytest` completo (incluye Node) y verificar que pasa; lanzar `python -m fam <url de 14042> --simular-avisos` y verificar el informe de horarios y el resumen del aviso sin enviar nada; publicar y comprobar en `https://atletismofam.vercel.app` la tira, la marca de un grupo sin identificar y, con `--sin-avisos`, que el aviso no se envía.
+
+## Workflow follow-up
+
+- Archivar el cambio cuando funcione en producción; al archivar, los requisitos se añaden a `openspec/specs/extraccion-jornada-fam`, `consulta-jornada` y `aviso-por-email`, y «Un solo aviso por jornada y club» se sustituye por la versión nueva.

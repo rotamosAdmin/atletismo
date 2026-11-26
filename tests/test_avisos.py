@@ -599,7 +599,7 @@ def test_config_correo(tmp_path):
 def test_correo_ejemplo_es_valido():
     from conftest import FIXTURES
     cfg = correo.cargar_config(FIXTURES.parent.parent / "correo.ejemplo.json")
-    assert set(cfg) == set(correo.CAMPOS)
+    assert set(cfg) == set(correo.CAMPOS) | {"soporte"}
 
 
 # --- 4.5 y 5.1 orquestación ---------------------------------------------------------------------
@@ -877,3 +877,416 @@ def test_simular_y_sin_avisos_son_incompatibles(cli_env):
     raiz, _ = cli_env
     with pytest.raises(SystemExit):
         _lanzar(raiz, "--simular-avisos", "--sin-avisos")
+
+
+# --- horarios de calentamiento, cámara y pista en el aviso ---------------------------------------------------
+
+import io  # noqa: E402
+
+import pdfplumber  # noqa: E402
+
+from fam.avisos import (  # noqa: E402
+    AVISO_ERROR_HORARIOS, MARCA_SIN_HORARIOS, aviso_error_horarios, horas_horario, marca_horarios,
+    texto_horarios,
+)
+
+TIRA_A = "Calentamiento 10:00 - Cámara 10:25 - Pista 10:27 - Inicio 10:30"
+
+
+def con_horarios(jornada, estado="ok", sin=()):
+    """Copia con el horario de cada grupo (30 min de calentamiento antes del inicio), salvo los de ``sin``."""
+    j = copy.deepcopy(jornada)
+    j["horarios"] = {"estado": estado}
+    if estado != "ok":
+        return j
+    for p in j["pruebas"]:
+        for g in p["grupos"]:
+            if g["nombre"] in sin:
+                continue
+            h, m = (int(x) for x in g["hora"].split(":"))
+            t = lambda d: f"{(h * 60 + m + d) // 60:02d}:{(h * 60 + m + d) % 60:02d}"
+            g["horario"] = {"calentamiento": t(-30), "camara": t(-5), "pista": t(-3)}
+    return j
+
+
+def texto_pdf(pdf):
+    with pdfplumber.open(io.BytesIO(pdf)) as doc:
+        return "\n".join(p.extract_text() or "" for p in doc.pages)
+
+
+def las_tres_versiones(contenido):
+    msg_texto = cuerpo_texto(contenido)
+    return msg_texto, cuerpo_html(contenido), texto_pdf(generar_pdf(contenido))
+
+
+# 6.1 contenido
+
+def test_contenido_con_horario_solo_en_los_grupos_que_lo_tienen(j14036):
+    j = con_horarios(j14036, sin=("Grupo B",))
+    c = contenido_aviso(j, VALDEMORO)  # Valdemoro compite en el Grupo B de event14
+    assert c["horarios"] == "ok" and "horario" not in c["pruebas"][0]
+    c = contenido_aviso(j, SPRINT)
+    assert c["pruebas"][0]["horario"] == {"calentamiento": "10:00", "camara": "10:25", "pista": "10:27"}
+
+
+def test_contenido_sin_pdf_no_cambia_ni_de_forma_ni_de_huella(j14036):
+    sin_clave = contenido_aviso(j14036, SPRINT)
+    assert "horarios" not in sin_clave and all("horario" not in e for e in sin_clave["pruebas"])
+    no_publicado = copy.deepcopy(j14036)
+    no_publicado["horarios"] = {"estado": "no_publicado"}
+    assert resumen(contenido_aviso(no_publicado, SPRINT)) == resumen(sin_clave)
+
+
+def test_contenido_con_horarios_no_cuela_otros_datos(j14036):
+    texto = json.dumps(contenido_aviso(con_horarios(j14036), SPRINT), ensure_ascii=False)
+    for prohibido in ("licencia", "nacimiento", "resultado", "puesto", "M-9000045-A-T-s", "Valdemoro"):
+        assert prohibido not in texto
+
+
+def test_textos_de_horarios():
+    e = {"hora": "16:00", "hora_grupo": "16:04", "horario": {"calentamiento": "15:24", "camara": "15:54", "pista": "15:59"}}
+    assert texto_horarios(e) == "Calentamiento 15:24 - Cámara 15:54 - Pista 15:59 - Inicio 16:04"
+    assert [(x[0], x[2]) for x in horas_horario(e)] == [("Calentamiento", False), ("Cámara", False),
+                                                         ("Pista", False), ("Inicio", True)]
+    assert texto_horarios({"hora": "16:00", "hora_grupo": "16:04"}) == ""
+    assert marca_horarios({"horarios": "ok"}, {}) == MARCA_SIN_HORARIOS
+    assert marca_horarios({"horarios": "ok"}, e) == ""
+    assert marca_horarios({"horarios": "error"}, {}) == "" and marca_horarios({}, {}) == ""
+    assert aviso_error_horarios({"horarios": "error"}) == AVISO_ERROR_HORARIOS
+    assert aviso_error_horarios({"horarios": "ok"}) == "" and aviso_error_horarios({}) == ""
+
+
+# 6.1 y 6.2 las tres versiones llevan lo mismo
+
+def test_horarios_en_texto_html_y_pdf(j14036):
+    c = contenido_aviso(con_horarios(j14036), SPRINT)
+    texto, html_, pdf = las_tres_versiones(c)
+    assert f"       {TIRA_A}\n" in texto
+    for etiqueta, hora in (("Calentamiento", "10:00"), ("Cámara", "10:25"), ("Pista", "10:27"), ("Inicio", "10:30")):
+        assert f">{etiqueta}</div>" in html_ and f">{hora}</div>" in html_
+    assert TIRA_A in pdf
+    assert MARCA_SIN_HORARIOS not in texto + html_ + pdf and AVISO_ERROR_HORARIOS not in texto + html_ + pdf
+
+
+def test_html_de_horarios_solo_con_estilos_en_linea_y_sin_imagenes(j14036):
+    html_ = cuerpo_html(contenido_aviso(con_horarios(j14036), SPRINT))
+    assert "<img" not in html_ and "<style" not in html_ and "<script" not in html_ and "<link" not in html_
+
+
+def test_grupo_sin_horarios_lleva_la_marca_en_las_tres_versiones(j14036):
+    # Valdemoro compite en el Grupo B, que se deja sin horarios; el resto de grupos sí los tiene
+    c = contenido_aviso(con_horarios(j14036, sin=("Grupo B",)), VALDEMORO)
+    texto, html_, pdf = las_tres_versiones(c)
+    assert f"       (!) {MARCA_SIN_HORARIOS}\n" in texto
+    assert MARCA_SIN_HORARIOS in html_ and f"(!) {MARCA_SIN_HORARIOS}" in pdf
+    assert "Calentamiento" not in texto + pdf  # ese club no tiene ningún otro grupo
+
+
+def test_el_aviso_mantiene_los_horarios_de_otros_grupos_si_uno_no_se_identifica(j14036):
+    j = con_horarios(j14036, sin=("Grupo B",))
+    # un atleta de Sprint también en el Grupo B: sus dos grupos, uno con horarios y otro con la marca
+    atleta = copy.deepcopy(next(a for a in _atletas(j) if a["club"] == "A.D. Sprint"))
+    atleta.update(nombre="Atleta Doble", dorsal="1501")
+    j["pruebas"][0]["grupos"][1]["atletas"].append(atleta)
+    texto, _, pdf = las_tres_versiones(contenido_aviso(j, SPRINT))
+    assert TIRA_A in texto and TIRA_A in pdf
+    assert MARCA_SIN_HORARIOS in texto and MARCA_SIN_HORARIOS in pdf
+
+
+def test_pdf_ilegible_pone_el_aviso_general_y_ninguna_marca_por_grupo(j14036):
+    c = contenido_aviso(con_horarios(j14036, estado="error"), SPRINT)
+    texto, html_, pdf = las_tres_versiones(c)
+    assert texto.count(AVISO_ERROR_HORARIOS) == 1 and f"(!) {AVISO_ERROR_HORARIOS}" in texto
+    assert AVISO_ERROR_HORARIOS in html_ and f"(!) {AVISO_ERROR_HORARIOS}" in pdf
+    assert MARCA_SIN_HORARIOS not in texto + html_ + pdf and "Calentamiento" not in texto + pdf
+    assert "Belufenivu" not in texto  # el resto del aviso sigue siendo solo del club
+    assert "Tadopevan Supisagises Fenozevava" in texto  # y lleva los atletas, calle u orden y MI de siempre
+
+
+def test_aviso_general_va_antes_que_las_pruebas(j14036):
+    texto, _, _ = las_tres_versiones(contenido_aviso(con_horarios(j14036, estado="error"), SPRINT))
+    assert texto.index(AVISO_ERROR_HORARIOS) < texto.index("Longitud Sub 10 Masculino")
+
+
+def test_html_escapa_las_horas_y_las_marcas(j14036):
+    c = contenido_aviso(con_horarios(j14036), SPRINT)
+    c["pruebas"][0]["horario"]["calentamiento"] = "<b>10:00</b>"
+    assert "&lt;b&gt;10:00&lt;/b&gt;" in cuerpo_html(c) and "<b>10:00</b>" not in cuerpo_html(c)
+
+
+# 6.2 el PDF no parte una prueba entre dos páginas
+
+def test_pdf_con_horarios_no_parte_una_prueba_entre_paginas(j14036):
+    c = contenido_aviso(con_horarios(j14036), SPRINT)
+    base = c["pruebas"][0]
+    c["pruebas"] = [copy.deepcopy(base) for _ in range(30)]
+    for i, e in enumerate(c["pruebas"]):
+        if i % 3 == 0:
+            e.pop("horario")  # alterna con la marca de «no disponibles»
+    c["horarios"] = "ok"
+    with pdfplumber.open(io.BytesIO(generar_pdf(c))) as doc:
+        assert len(doc.pages) >= 3
+        pruebas = 0
+        for pagina in doc.pages:
+            txt = pagina.extract_text() or ""
+            # cada prueba que empieza en la página tiene también su tabla de atletas
+            assert txt.count("Longitud Sub 10 Masculino") == txt.count("Dorsal Atleta"), txt
+            pruebas += txt.count("Longitud Sub 10 Masculino")
+        assert pruebas == 30
+
+
+# 6.3 reenvío según la huella
+
+def _enviados(res):
+    return res["enviados"]
+
+
+def test_horarios_corregidos_reenvian_el_aviso_completo(raiz, j14036):
+    _avisar(con_horarios(j14036, sin=("Grupo A",)), raiz, Enviador())
+    enviar = Enviador()
+    res, _, _ = _avisar(con_horarios(j14036), raiz, enviar)
+    assert res["enviados"] == ["A.D. Sprint"] and res["omitidos"] == ["A.A. Valdemoro"]
+    assert TIRA_A in enviar.mensajes[0].get_body(("plain",)).get_content()
+    # y relanzar sin cambios ya no vuelve a enviar
+    res, _, _ = _avisar(con_horarios(j14036), raiz, Enviador())
+    assert res["enviados"] == []
+
+
+def test_primer_aviso_con_el_pdf_ilegible_lleva_el_aviso_de_error(raiz, j14036):
+    enviar = Enviador()
+    res, _, _ = _avisar(con_horarios(j14036, estado="error"), raiz, enviar)
+    assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
+    for m in enviar.mensajes:
+        assert AVISO_ERROR_HORARIOS in m.get_body(("plain",)).get_content()
+        assert AVISO_ERROR_HORARIOS in m.get_body(("html",)).get_content()
+        pdf = next(m.iter_attachments()).get_content()
+        assert AVISO_ERROR_HORARIOS in texto_pdf(pdf)
+
+
+def test_fallo_posterior_del_pdf_reenvia_con_el_aviso_de_error(raiz, j14036):
+    _avisar(con_horarios(j14036), raiz, Enviador())
+    enviar = Enviador()
+    res, _, _ = _avisar(con_horarios(j14036, estado="error"), raiz, enviar)
+    assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"] and res["omitidos"] == []
+    assert AVISO_ERROR_HORARIOS in enviar.mensajes[0].get_body(("plain",)).get_content()
+
+
+def test_el_mismo_error_repetido_no_reenvia(raiz, j14036):
+    _avisar(con_horarios(j14036, estado="error"), raiz, Enviador())
+    enviar = Enviador()
+    res, _, _ = _avisar(con_horarios(j14036, estado="error"), raiz, enviar)
+    assert enviar.mensajes == [] and res["omitidos"] == ["A.D. Sprint", "A.A. Valdemoro"]
+
+
+def test_recuperacion_tras_un_error_reenvia_completo(raiz, j14036):
+    _avisar(con_horarios(j14036, estado="error"), raiz, Enviador())
+    enviar = Enviador()
+    res, _, _ = _avisar(con_horarios(j14036), raiz, enviar)
+    assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
+    cuerpo = enviar.mensajes[0].get_body(("plain",)).get_content()
+    assert TIRA_A in cuerpo and AVISO_ERROR_HORARIOS not in cuerpo
+
+
+def test_registro_anterior_a_los_horarios_no_reenvia_sin_pdf_y_si_con_horarios(raiz, j14036):
+    # registro escrito por la versión anterior: huella del contenido sin ninguna clave de horarios
+    registro = {f"{j14036['id']}|{s.clave}": resumen(contenido_aviso(j14036, s)) for s in (SPRINT, VALDEMORO)}
+    escribir_registro(raiz / ".avisos" / "enviados.json", registro)
+    sin_pdf = copy.deepcopy(j14036)
+    sin_pdf["horarios"] = {"estado": "no_publicado"}
+    enviar = Enviador()
+    res, _, _ = _avisar(sin_pdf, raiz, enviar)
+    assert enviar.mensajes == [] and res["omitidos"] == ["A.D. Sprint", "A.A. Valdemoro"]
+    res, _, _ = _avisar(con_horarios(j14036), raiz, enviar)
+    assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]  # una sola vez, porque el contenido ha cambiado
+
+
+# --- 6.4 aviso al servicio técnico cuando no se pueden leer los horarios -------------------------------------
+
+SOPORTE = ["soporte@ejemplo.es", "guardia@ejemplo.es"]
+URL_PDF = "https://www.atletismomadrid.com/images/stories/ficheros/eventos/reglamentos/gallur_v3.pdf"
+
+
+def con_error(jornada, tipo="descarga", url=URL_PDF, mensaje="OSError: 404 Client Error: Not Found"):
+    j = con_horarios(jornada, estado="error")
+    j["horarios"] = {"estado": "error", "url": url, "tipo": tipo, "mensaje": mensaje}
+    return j
+
+
+@pytest.fixture
+def raiz_soporte(raiz):
+    (raiz / "correo.json").write_text(json.dumps({**CONFIG, "soporte": SOPORTE}), encoding="utf-8")
+    return raiz
+
+
+def _soporte(jornada, raiz, enviar, **kw):
+    salida, avisos_ = Salida(), Salida()
+    res = avisos.avisar_soporte(jornada, raiz, enviar=enviar, mostrar=salida, avisar=avisos_, **kw)
+    return res, salida.mostrado, avisos_.mostrado
+
+
+def test_sin_error_no_se_avisa_al_servicio_tecnico(raiz_soporte, j14036):
+    enviar = Enviador()
+    assert _soporte(con_horarios(j14036), raiz_soporte, enviar)[0] is None
+    assert _soporte(j14036, raiz_soporte, enviar)[0] is None  # sin PDF publicado tampoco es un error
+    assert enviar.mensajes == []
+
+
+def test_pdf_ilegible_avisa_al_servicio_tecnico(raiz_soporte, j14036):
+    enviar = Enviador()
+    res, mostrado, _ = _soporte(con_error(j14036), raiz_soporte, enviar)
+    assert res == "enviado" and len(enviar.mensajes) == 1
+    m = enviar.mensajes[0]
+    assert m["To"] == ", ".join(SOPORTE)
+    assert "14036" in m["Subject"] and "horarios" in m["Subject"]
+    cuerpo = m.get_content()
+    for dato in (j14036["id"], j14036["nombre"], URL_14036, URL_PDF, "descarga", "404 Client Error",
+                 "integración con la Federación"):
+        assert dato in cuerpo, dato
+    assert any("enviado" in x and "2 direcciones" in x for x in mostrado)
+    assert not any("soporte@ejemplo.es" in x for x in mostrado)  # las direcciones son de correo.json
+    assert leer_registro(raiz_soporte / ".avisos" / "enviados.json")[f"{j14036['id']}|soporte"]
+
+
+def test_el_aviso_tecnico_no_lleva_datos_de_atletas_ni_de_clubes(raiz_soporte, j14036):
+    enviar = Enviador()
+    _soporte(con_error(j14036), raiz_soporte, enviar)
+    m = enviar.mensajes[0]
+    texto = bytes(m).decode("utf-8", "replace")
+    assert not m.is_multipart() and list(m.iter_attachments()) == []
+    for a in _atletas(j14036):
+        assert a["nombre"] not in texto and a["club"] not in texto and a["licencia"] not in texto
+    assert "sprint@ejemplo.es" not in texto and "valdemoro@ejemplo.es" not in texto  # ni correos de clubes
+
+
+def test_mismo_error_no_se_repite_y_otro_error_si(raiz_soporte, j14036):
+    _soporte(con_error(j14036), raiz_soporte, Enviador())
+    enviar = Enviador()
+    res, mostrado, _ = _soporte(con_error(j14036, mensaje="OSError: 404 a otra hora"), raiz_soporte, enviar)
+    assert res == "omitido" and enviar.mensajes == [] and any("sin cambios" in x for x in mostrado)
+    res, _, _ = _soporte(con_error(j14036, tipo="plantilla", mensaje="la tabla no tiene columnas"),
+                         raiz_soporte, enviar)
+    assert res == "enviado" and len(enviar.mensajes) == 1
+    res, _, _ = _soporte(con_error(j14036, url=URL_PDF.replace("v3", "v4")), raiz_soporte, enviar)
+    assert res == "enviado" and len(enviar.mensajes) == 2
+
+
+def test_otra_jornada_con_el_mismo_error_si_avisa(raiz_soporte, j14036, j14035):
+    _soporte(con_error(j14036), raiz_soporte, Enviador())
+    enviar = Enviador()
+    assert _soporte(con_error(j14035), raiz_soporte, enviar)[0] == "enviado"
+
+
+def test_se_avisa_aunque_no_haya_clubes_ni_la_jornada_este_en_lista_de_salida(tmp_path, j14036):
+    (tmp_path / "correo.json").write_text(json.dumps({**CONFIG, "soporte": SOPORTE}), encoding="utf-8")
+    j = con_error(j14036)
+    j["pruebas"][0]["estado"] = "Finalizado"
+    enviar = Enviador()
+    assert _soporte(j, tmp_path, enviar)[0] == "enviado"  # sin avisos.json y con la jornada en curso
+
+
+def test_sin_soporte_configurado_informa_y_no_registra(raiz, j14036):
+    enviar = Enviador()
+    res, _, avisos_ = _soporte(con_error(j14036), raiz, enviar)  # correo.json sin «soporte»
+    assert res == "fallido" and enviar.mensajes == []
+    assert any("soporte" in a and "correo.json" in a for a in avisos_)
+    assert not (raiz / ".avisos").exists()
+
+
+def test_sin_correo_json_informa_y_no_falla(tmp_path, j14036):
+    res, _, avisos_ = _soporte(con_error(j14036), tmp_path, Enviador())
+    assert res == "fallido" and any("no se avisa al servicio técnico" in a for a in avisos_)
+
+
+@pytest.mark.parametrize("soporte", ["soporte@ejemplo.es", [], [""], [3], {"a": 1}])
+def test_soporte_mal_formado(tmp_path, soporte):
+    (tmp_path / "correo.json").write_text(json.dumps({**CONFIG, "soporte": soporte}), encoding="utf-8")
+    if soporte == []:
+        assert correo.destinos_soporte(correo.cargar_config(tmp_path / "correo.json")) == []
+        return
+    with pytest.raises(correo.CorreoNoConfigurado, match="soporte"):
+        correo.cargar_config(tmp_path / "correo.json")
+
+
+def test_correo_json_sin_soporte_sigue_siendo_valido(tmp_path):
+    (tmp_path / "correo.json").write_text(json.dumps(CONFIG), encoding="utf-8")
+    config = correo.cargar_config(tmp_path / "correo.json")
+    assert correo.destinos_soporte(config) == []
+
+
+def test_envio_fallido_informa_no_registra_y_se_reintenta(raiz_soporte, j14036):
+    res, _, avisos_ = _soporte(con_error(j14036), raiz_soporte, Enviador(fallar_en=("soporte@",)))
+    assert res == "fallido" and any("ConnectionError" in a for a in avisos_)
+    assert not (raiz_soporte / ".avisos").exists()
+    enviar = Enviador()
+    assert _soporte(con_error(j14036), raiz_soporte, enviar)[0] == "enviado" and len(enviar.mensajes) == 1
+
+
+def test_simulacion_y_sin_avisos_no_envian_ni_registran(raiz_soporte, j14036):
+    enviar = Enviador()
+    res, mostrado, _ = _soporte(con_error(j14036), raiz_soporte, enviar, simular=True)
+    assert res == "simulado" and enviar.mensajes == []
+    assert "simulación" in mostrado[0] and "2 direcciones" in mostrado[0] and "soporte@ejemplo.es" not in mostrado[0]
+    res, mostrado, _ = _soporte(con_error(j14036), raiz_soporte, enviar, simular=True, motivo_sin_envio="sin avisos")
+    assert "sin avisos" in mostrado[0] and enviar.mensajes == []
+    assert not (raiz_soporte / ".avisos").exists()
+
+
+# integración en python -m fam
+
+@pytest.fixture
+def cli_error(raiz_soporte, j14036, monkeypatch):
+    (raiz_soporte / "club.json").write_text('{"nombres": ["Atletismo Moralzarzal"]}', encoding="utf-8")
+    monkeypatch.setattr(cli, "extraer_jornada", lambda *a, **k: con_error(j14036))
+    monkeypatch.setattr(cli.descarga, "generar", lambda publicos, web: web / "descargas" / "x.html")
+    enviar = Enviador()
+    monkeypatch.setattr(correo, "enviar", enviar)
+    monkeypatch.setattr(cli, "publicar", lambda r, m, f=None: 0)
+    return raiz_soporte, enviar
+
+
+def _para_soporte(enviar):
+    return [m for m in enviar.mensajes if m["To"] == ", ".join(SOPORTE)]
+
+
+def test_publicar_con_pdf_ilegible_avisa_a_los_clubes_y_al_servicio_tecnico(cli_error, capsys):
+    raiz, enviar = cli_error
+    assert _lanzar(raiz, "--publicar") == 0
+    assert len(enviar.mensajes) == 3 and len(_para_soporte(enviar)) == 1
+    assert enviar.mensajes[-1]["To"] == ", ".join(SOPORTE)  # después de los avisos a los clubes
+    for m in enviar.mensajes[:2]:
+        assert AVISO_ERROR_HORARIOS in m.get_body(("plain",)).get_content()
+    out = capsys.readouterr().out
+    assert "Aviso técnico: enviado (2 direcciones)" in out and "soporte@ejemplo.es" not in out
+
+
+def test_relanzar_con_el_mismo_error_no_repite_el_aviso_tecnico(cli_error):
+    raiz, enviar = cli_error
+    _lanzar(raiz, "--publicar")
+    _lanzar(raiz, "--publicar")
+    assert len(enviar.mensajes) == 3
+
+
+@pytest.mark.parametrize("opcion,motivo", [("--simular-avisos", "simulación"), ("--sin-avisos", "sin avisos")])
+def test_simulacion_y_sin_avisos_no_envian_el_aviso_tecnico(cli_error, capsys, opcion, motivo):
+    raiz, enviar = cli_error
+    assert _lanzar(raiz, "--publicar", opcion) == 0
+    assert _para_soporte(enviar) == [] and enviar.mensajes == []
+    out = capsys.readouterr().out
+    assert f"Aviso técnico ({motivo}): se avisaría al servicio técnico (2 direcciones)" in out
+    assert "soporte@ejemplo.es" not in out
+    assert not (raiz / ".avisos").exists()
+
+
+def test_sin_pdf_ilegible_no_hay_aviso_tecnico(cli_env, capsys):
+    raiz, enviar = cli_env
+    assert _lanzar(raiz, "--publicar") == 0
+    assert "Aviso técnico" not in capsys.readouterr().out
+    assert all("horarios" not in m["Subject"] for m in enviar.mensajes)
+
+
+def test_el_fallo_del_aviso_tecnico_no_cambia_el_codigo_de_salida(cli_error, monkeypatch, capsys):
+    raiz, _ = cli_error
+    monkeypatch.setattr(correo, "enviar", Enviador(fallar_en=("soporte@",)))
+    assert _lanzar(raiz, "--publicar") == 0
+    out = capsys.readouterr().out
+    assert "no se ha podido avisar al servicio técnico: ConnectionError" in out

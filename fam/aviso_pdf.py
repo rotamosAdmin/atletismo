@@ -4,7 +4,10 @@ import unicodedata
 
 from fpdf import FPDF
 
-from .avisos import nota_hora_prueba, texto_mi, texto_posicion
+from .avisos import (
+    AVISO_ERROR_HORARIOS, aviso_error_horarios, marca_horarios, nota_hora_prueba, texto_horarios, texto_mi,
+    texto_posicion,
+)
 
 # dorsal, atleta, categoría, calle/orden, MI (suman 180 mm: A4 con márgenes de 15 mm)
 ANCHOS = (16, 72, 18, 38, 36)
@@ -39,9 +42,23 @@ def _ajustar(pdf, texto, ancho):
     return texto
 
 
-def _alto_bloque(entrada):
+def _alto_bloque(contenido, entrada):
     lineas_titulo = 2 + (1 if nota_hora_prueba(entrada) else 0)  # prueba, grupo y nota de hora
+    if texto_horarios(entrada) or marca_horarios(contenido, entrada):
+        lineas_titulo += 1  # horarios del grupo o marca de «no disponibles»
     return ALTO_FILA * (lineas_titulo + 1 + len(entrada["atletas"])) + 4  # + cabecera, filas y hueco
+
+
+def _marca(pdf, texto, borde=0.2):
+    """Recuadro gris con borde y «(!)» en negrita: se distingue también impreso en blanco y negro."""
+    pdf.set_fill_color(238, 238, 238)
+    pdf.set_draw_color(0, 0, 0)
+    pdf.set_line_width(borde)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(pdf.get_string_width("(!) ") + 2 * pdf.c_margin, ALTO_FILA, "(!)", border="LTB", fill=True)
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, ALTO_FILA, latin1(texto), border="RTB", fill=True, new_x="LMARGIN", new_y="NEXT")
+    pdf.set_line_width(0.2)
 
 
 class AvisoPDF(FPDF):
@@ -83,10 +100,12 @@ def generar_pdf(contenido):
     pdf.set_font("Helvetica", "", 11)
     pdf.cell(0, 6, latin1(f"{contenido['fecha']} - {contenido['lugar']}"), new_x="LMARGIN", new_y="NEXT")
     pdf.cell(0, 6, latin1(f"Club: {contenido['club']}"), new_x="LMARGIN", new_y="NEXT")
+    if aviso_error_horarios(contenido):
+        _marca(pdf, AVISO_ERROR_HORARIOS, borde=0.5)
     pdf.ln(4)
 
     for entrada in contenido["pruebas"]:
-        if pdf.will_page_break(_alto_bloque(entrada)):
+        if pdf.will_page_break(_alto_bloque(contenido, entrada)):
             pdf.add_page()  # una prueba nunca se corta entre dos páginas
         pdf.set_font("Helvetica", "B", 13)
         pdf.cell(0, ALTO_FILA, latin1(f"{entrada['hora']}  {entrada['descripcion']}"),
@@ -97,6 +116,13 @@ def generar_pdf(contenido):
         nota = nota_hora_prueba(entrada)
         if nota:
             pdf.cell(0, ALTO_FILA, latin1(nota), new_x="LMARGIN", new_y="NEXT")
+        horarios = texto_horarios(entrada)
+        marca = marca_horarios(contenido, entrada)
+        if horarios:
+            pdf.cell(0, ALTO_FILA, latin1(horarios), new_x="LMARGIN", new_y="NEXT")
+        elif marca:
+            _marca(pdf, marca)
+            pdf.set_font("Helvetica", "", 11)
         pdf.set_font("Helvetica", "B", 10)
         pdf.set_fill_color(225, 225, 225)
         for ancho, titulo in zip(ANCHOS, ("Dorsal", "Atleta", "Cat.", "Calle/Orden", "MI")):

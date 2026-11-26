@@ -30,6 +30,27 @@ def _salida_actions(**valores):
                 f.write(f"{k}={v}\n")
 
 
+def informar_horarios(jornada):
+    """Resumen de los horarios del PDF: grupos identificados y los que se quedan sin ellos."""
+    h = jornada.get("horarios") or {}
+    if h.get("estado") == "ok":
+        informe = h["informe"]
+        pdf = h["url"].rsplit("/", 1)[-1].split("?")[0]
+        print(f"  Horarios: {informe['identificados']} de {informe['total']} grupos identificados (PDF {pdf})")
+        for g in informe["sin_identificar"]:
+            texto = f"{g['prueba']} - {g['grupo']}: {g['motivo']}"
+            if g["propio"]:
+                avisar(f"AVISO: sin horarios (grupo del club propio): {texto}")
+            else:
+                print(f"  Sin horarios: {texto}")
+        for f in informe["filas_sin_grupo"]:
+            print(f"  Fila del PDF sin grupo en la FAM: {f['prueba']} - {f['grupo']}")
+    elif h.get("estado") == "error":
+        print("  Horarios: ninguno (la jornada se publica sin ellos; verificar a mano)")
+    else:
+        print("  Horarios: el índice no enlaza ningún PDF")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m fam", description="Extrae una jornada de la FAM.")
     ap.add_argument("url", help="URL .../resultadosDirecto/<id>/index.html")
@@ -56,7 +77,7 @@ def main(argv=None):
         return 2
 
     try:
-        jornada = extraer_jornada(args.url, obtener=Descargador(args.pausa), avisar=avisar)
+        jornada = extraer_jornada(args.url, obtener=Descargador(args.pausa), avisar=avisar, club=club)
     except UrlNoValida as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 2
@@ -88,6 +109,7 @@ def main(argv=None):
           f"atletas: {atletas}, reparaciones: {len(jornada['reparaciones'])}")
     for o in jornada["omitidas"]:
         print(f"  Omitida {o['evento']} ({o['descripcion']}): {o['motivo']}")
+    informar_horarios(jornada)
     if publicos:
         publicados = sum(len(g["atletas"]) for p in publicos["pruebas"] for g in p["grupos"])
         print(f"  Publicado (alcance {club.alcance}): {len(publicos['pruebas'])} de {len(jornada['pruebas'])} "
@@ -105,6 +127,11 @@ def main(argv=None):
     # Un fallo de correo no cambia el código de salida: la publicación ya está hecha.
     if codigo == 0 and not args.sin_avisos and (args.publicar or args.simular_avisos):
         avisos.avisar_clubes(jornada, raiz, simular=args.simular_avisos, avisar=avisar)
+    # El fallo de los horarios se comunica al servicio técnico aunque no haya clubes suscritos ni la jornada
+    # esté en lista de salida; con --simular-avisos o --sin-avisos solo se muestra que se le habría avisado.
+    if codigo == 0 and (args.publicar or args.simular_avisos):
+        avisos.avisar_soporte(jornada, raiz, simular=args.simular_avisos or args.sin_avisos,
+                              motivo_sin_envio="sin avisos" if args.sin_avisos else "simulación", avisar=avisar)
     return codigo
 
 

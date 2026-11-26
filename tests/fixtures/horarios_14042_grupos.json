@@ -1,0 +1,230 @@
+{
+ "id": "14042",
+ "nombre": "Reunión FAM 5 Gallur",
+ "fecha": "28/11/2026",
+ "pruebas": [
+  {
+   "evento": "event5",
+   "descripcion": "Altura Femenino",
+   "hora": "15:50",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "15:50"
+    },
+    {
+     "nombre": "Grupo B",
+     "hora": "17:35"
+    }
+   ]
+  },
+  {
+   "evento": "event3",
+   "descripcion": "800m Femenino",
+   "hora": "16:00",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "16:00"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "16:04"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "16:08"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "16:12"
+    }
+   ]
+  },
+  {
+   "evento": "event6",
+   "descripcion": "Longitud Femenino",
+   "hora": "16:00",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "16:00"
+    },
+    {
+     "nombre": "Grupo B",
+     "hora": "17:25"
+    },
+    {
+     "nombre": "Grupo C",
+     "hora": "18:30"
+    }
+   ]
+  },
+  {
+   "evento": "event9",
+   "descripcion": "Peso (2kg) Máster Femenino",
+   "hora": "16:05",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "16:05"
+    }
+   ]
+  },
+  {
+   "evento": "event10",
+   "descripcion": "Peso (3kg) Sub 18 Femenino",
+   "hora": "16:05",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "16:05"
+    },
+    {
+     "nombre": "Grupo B",
+     "hora": "18:55"
+    }
+   ]
+  },
+  {
+   "evento": "event11",
+   "descripcion": "Peso (3kg) Sub 16 Femenino",
+   "hora": "16:05",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "16:05"
+    },
+    {
+     "nombre": "Grupo B",
+     "hora": "18:55"
+    }
+   ]
+  },
+  {
+   "evento": "event4",
+   "descripcion": "800m Masculino",
+   "hora": "16:16",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "16:16"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "16:20"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "16:24"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "16:28"
+    },
+    {
+     "nombre": "Serie 5",
+     "hora": "16:32"
+    }
+   ]
+  },
+  {
+   "evento": "event8",
+   "descripcion": "Pértiga Femenino",
+   "hora": "16:20",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "16:20"
+    }
+   ]
+  },
+  {
+   "evento": "event1",
+   "descripcion": "3.000m Femenino",
+   "hora": "16:40",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "16:40"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "16:55"
+    }
+   ]
+  },
+  {
+   "evento": "event2",
+   "descripcion": "3.000m Masculino",
+   "hora": "17:10",
+   "grupos": [
+    {
+     "nombre": "Serie 1",
+     "hora": "17:10"
+    },
+    {
+     "nombre": "Serie 2",
+     "hora": "17:20"
+    },
+    {
+     "nombre": "Serie 3",
+     "hora": "17:30"
+    },
+    {
+     "nombre": "Serie 4",
+     "hora": "17:40"
+    },
+    {
+     "nombre": "Serie 5",
+     "hora": "17:50"
+    }
+   ]
+  },
+  {
+   "evento": "event12",
+   "descripcion": "Peso (4kg) Sub 16 Masculino",
+   "hora": "17:30",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "17:30"
+    },
+    {
+     "nombre": "Grupo B",
+     "hora": "18:55"
+    }
+   ]
+  },
+  {
+   "evento": "event13",
+   "descripcion": "Peso (5kg) Sub 18 Masculino",
+   "hora": "17:30",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "17:30"
+    },
+    {
+     "nombre": "Grupo B",
+     "hora": "18:55"
+    }
+   ]
+  },
+  {
+   "evento": "event7",
+   "descripcion": "Longitud Masculino",
+   "hora": "18:35",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "hora": "18:35"
+    },
+    {
+     "nombre": "Grupo B",
+     "hora": "19:40"
+    }
+   ]
+  }
+ ]
+}

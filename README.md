@@ -116,7 +116,9 @@ antiguo. Consecuencias:
 3. **Buscar atleta**: escribe parte del nombre (da igual acentos y mayúsculas, p. ej. `tono pogaze`) o el
    dorsal exacto (`144`). Busca en todos los clubes publicados (con `"alcance": "club"`, solo el propio).
 4. **Por hora / Por atleta**: la vista por atleta junta todas las pruebas de cada atleta, ordenadas por hora.
-5. Con la jornada terminada se ven el **resultado** y el **puesto** junto a la MI. DNS, DNF, DQ y NM se
+5. Bajo cada grupo (y bajo cada prueba en la vista por atleta) se ven los **horarios**: calentamiento,
+   cámara, pista e inicio (ver [Horarios de calentamiento, cámara y pista](#horarios-de-calentamiento-cámara-y-pista)).
+6. Con la jornada terminada se ven el **resultado** y el **puesto** junto a la MI. DNS, DNF, DQ y NM se
    muestran tal cual. La etiqueta **Mejora MI** indica que el resultado supera la MI (tiempo menor en
    carreras, marca mayor en concursos).
 
@@ -137,6 +139,56 @@ indica). Quien lo recibe lo abre en el móvil (desde WhatsApp → abrir con el n
 por club, buscar y cambiar de vista sin conexión; en ese fichero no aparece el botón.
 
 La web solo muestra lo que la FAM ya publica por jornada; no muestra licencias.
+
+## Horarios de calentamiento, cámara y pista
+
+La FAM publica, enlazado en el índice de cada jornada como «Reglamento y horario», un PDF con la hora de
+**acceso a la zona de calentamiento**, de la **cámara de llamadas** y de **acceso a pista** de cada serie
+o grupo. Al extraer una jornada se descarga ese PDF (una petición más, con la misma pausa) y se leen esas
+tres horas. La cuarta, el **inicio**, es la que ya publica la FAM en la página de la prueba.
+
+Cada fila del PDF se asigna a un grupo por su descripción y su nombre (`800m Femenino` + `Serie 2`) y solo
+se acepta si **su inicio coincide con el de la FAM** y las horas van en orden (calentamiento ≤ cámara ≤
+pista ≤ inicio). Un grupo cuya fila es dudosa (inicio distinto, una celda con dos horas, sin fila en el
+PDF…) se queda **sin horarios**: es preferible no mostrar nada que una hora de cámara equivocada.
+
+| Qué ocurre | Web | Correo y PDF del aviso |
+|---|---|---|
+| Todo identificado | Tira con las cuatro horas bajo cada grupo, con el inicio resaltado | La misma tira bajo cada grupo |
+| Un grupo no identificado | «Horarios específicos no disponibles» en ese grupo | La misma marca (recuadro con «(!)», visible también impreso en blanco y negro) |
+| No se puede leer el PDF | «Error conectando con la Federación, recomendada verificación manual» al inicio | El mismo aviso al principio; el resto del aviso sale igual |
+| La FAM aún no ha publicado el PDF | Sin horarios ni avisos | Sin horarios ni avisos |
+
+- La ejecución resume lo leído: `Horarios: 33 de 33 grupos identificados (PDF gallur_….pdf)` y, uno a uno, los
+  grupos sin horarios con el motivo. Los del **club propio** salen como `AVISO`.
+- Solo se reconoce la plantilla de la FAM con las cuatro columnas de hora. Otra plantilla (por ejemplo, la de
+  algunos organizadores externos, con solo «Acceso» e «Inicio») cuenta como PDF no legible.
+- Si el PDF falla (descarga, formato o plantilla), la jornada **se publica igualmente** sin horarios.
+- Si la FAM corrige el PDF, basta con volver a lanzar la jornada: la web se actualiza y, mientras la
+  jornada esté en lista de salida, el aviso se **reenvía completo** a los clubes cuyo contenido haya cambiado
+  (también cuando pasa a llevar, o a dejar de llevar, el aviso de error).
+- Se necesita `pdfplumber` (está en `requirements.txt`).
+
+### Aviso al servicio técnico
+
+Si **no se puede leer el PDF entero**, se envía además un correo a las direcciones de `soporte` de
+`correo.json` para que se verifique si ha cambiado la integración con la Federación (si el PDF sigue
+enlazado, si ha cambiado el formato o si la FAM rechaza las peticiones). Lleva la jornada, su enlace, el
+enlace del PDF y el tipo de error, y **nunca datos de atletas**.
+
+- Se envía una vez por jornada y error (si el error cambia, se envía otro) y se anota en
+  `.avisos/enviados.json`. Va después de publicar y de los avisos a los clubes, en cualquier estado de la
+  jornada y aunque no haya clubes suscritos.
+- Con `--simular-avisos` o `--sin-avisos` no se envía y la salida indica que se habría avisado.
+- Un grupo suelto sin identificar **no** lo dispara: es el caso normal de un error del organizador y queda a
+  la vista en la salida y en las marcas.
+- Si falta `soporte`, o el envío falla, se informa y todo lo demás continúa.
+- Para probarlo sin esperar a un fallo real, fuerza un error de descarga (escribe en `web/` en local, no
+  publica; con `--simular-avisos` no envía nada):
+
+  ```bash
+  python -c "from fam import lector, __main__ as c; lector.Descargador.bytes = lambda s, u: (_ for _ in ()).throw(OSError('404 simulado')); c.main(['<url>', '--simular-avisos'])"
+  ```
 
 ## Configuración del club (`club.json`)
 
@@ -213,7 +265,9 @@ de nombre parecido, para detectar variantes del nombre que falten (p. ej. `A. Mo
 Por prueba en la que compite el club, ordenadas por hora: hora de la prueba, descripción, grupo con su
 hora, y los atletas **del club** con dorsal, nombre, categoría, calle u orden de salida y MI (o
 «Sin MI»), ordenados por calle u orden como en la web. Si el grupo empieza a una hora distinta de la de la
-prueba, se indica «la prueba empieza a las X». No lleva resultados, puestos, licencias, fechas de
+prueba, se indica «la prueba empieza a las X». Con los horarios leídos del PDF de la FAM, bajo cada grupo van las
+horas de calentamiento, cámara, pista e inicio (ver [Horarios](#horarios-de-calentamiento-cámara-y-pista)).
+No lleva resultados, puestos, licencias, fechas de
 nacimiento ni atletas de otros clubes. El PDF lleva en el pie «Página X de N» en todas las páginas y, a
 partir de la segunda, una cabecera con la jornada, la fecha y el club. El cuerpo del correo contiene exactamente lo mismo, en dos versiones dentro
 del mismo mensaje: una con formato (HTML sencillo: título de la jornada en grande, cada prueba
@@ -229,8 +283,9 @@ plano, que es la que muestra un cliente de correo sin HTML:
 
 - Solo con la jornada en **Lista de salida**; en curso o finalizada no se envía nada.
 - Una vez por jornada y club: al relanzar (p. ej. con resultados) no se reenvía si el PDF no cambia. Si
-  cambia una hora, una prueba, los atletas del club, o la calle, el orden o la MI de alguno, se envía
-  de nuevo.
+  cambia una hora, un horario de calentamiento, cámara o pista, una prueba, los atletas del club, o la
+  calle, el orden o la MI de alguno, o el aviso pasa a llevar (o a dejar de llevar) el error de lectura de
+  horarios, se envía de nuevo.
 - Lo enviado se anota en `.avisos/enviados.json` (local, no versionado). Un envío fallido no se anota y
   se reintenta en la siguiente publicación. Para forzar el reenvío a un club, borra su entrada. Al ser
   local, publicar desde otro ordenador reenvía los avisos de la jornada: por eso, con la publicación
@@ -247,7 +302,8 @@ Copia `correo.ejemplo.json` a `correo.json` (ignorado por git) y rellénalo:
   "puerto": 587,
   "usuario": "avisos.cuenta.dedicada@gmail.com",
   "contrasena": "contraseña-de-aplicación-de-16-letras",
-  "remitente": "Avisos de jornada <avisos.cuenta.dedicada@gmail.com>"
+  "remitente": "Avisos de jornada <avisos.cuenta.dedicada@gmail.com>",
+  "soporte": ["servicio-tecnico@ejemplo.es"]
 }
 ```
 
@@ -255,7 +311,13 @@ Copia `correo.ejemplo.json` a `correo.json` (ignorado por git) y rellénalo:
 - `contrasena` es una *contraseña de aplicación* (en Gmail: Cuenta de Google → Seguridad →
   Verificación en dos pasos → Contraseñas de aplicaciones), no la contraseña de la cuenta.
 - Puerto 587 usa STARTTLS; el 465, SSL directo.
+- `soporte` (opcional): direcciones del servicio técnico, que reciben el aviso si no se pueden leer los
+  horarios de la FAM (ver [Aviso al servicio técnico](#aviso-al-servicio-técnico)). Sin él, ese aviso
+  no se envía y se informa.
 - Si falta `correo.json`, se informa y no se envía nada (la publicación no se ve afectada).
+- **Nada de este fichero se muestra jamás**: ni en la salida del comando, ni en los errores (si una
+  librería repitiera la contraseña o el usuario en un mensaje, se sustituyen por `***`), ni en los
+  correos, la web o los tests. Para comprobarlo, mira solo sus claves, no sus valores.
 
 ### Probar antes de enviar
 

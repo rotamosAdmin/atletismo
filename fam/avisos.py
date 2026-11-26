@@ -132,6 +132,36 @@ def texto_mi(atleta):
     return f"MI {mi}" if mi else "Sin MI"
 
 
+MARCA_SIN_HORARIOS = "Horarios específicos no disponibles"
+AVISO_ERROR_HORARIOS = "Error conectando con la Federación, recomendada verificación manual"
+ETIQUETAS_HORARIO = (("calentamiento", "Calentamiento"), ("camara", "Cámara"), ("pista", "Pista"))
+
+
+def horas_horario(entrada):
+    """[(etiqueta, hora, destacada)] de Calentamiento, Cámara, Pista e Inicio, o None si no hay horario."""
+    h = entrada.get("horario")
+    inicio = entrada.get("hora_grupo") or entrada.get("hora")
+    if not h or not inicio:
+        return None
+    return [(etq, h[clave], False) for clave, etq in ETIQUETAS_HORARIO] + [("Inicio", inicio, True)]
+
+
+def texto_horarios(entrada):
+    """«Calentamiento 15:24 - Cámara 15:54 - Pista 15:59 - Inicio 16:04», o vacío si no hay horario."""
+    horas = horas_horario(entrada)
+    return " - ".join(f"{etq} {hora}" for etq, hora, _ in horas) if horas else ""
+
+
+def marca_horarios(contenido, entrada):
+    """«Horarios específicos no disponibles» si se leyó el PDF pero este grupo no tiene horarios."""
+    return MARCA_SIN_HORARIOS if contenido.get("horarios") == "ok" and not entrada.get("horario") else ""
+
+
+def aviso_error_horarios(contenido):
+    """Aviso general cuando no se ha podido leer el PDF de horarios de la FAM."""
+    return AVISO_ERROR_HORARIOS if contenido.get("horarios") == "error" else ""
+
+
 def nota_hora_prueba(entrada):
     """«la prueba empieza a las X» solo si el grupo empieza a una hora distinta; si no, vacío."""
     hora_grupo = entrada["hora_grupo"]
@@ -155,16 +185,22 @@ def contenido_aviso(jornada, suscripcion):
                 "descripcion": p["descripcion"],
                 "grupo": g["nombre"],
                 "hora_grupo": g["hora"],
+                # Solo con horario: sin la clave, el contenido de antes de existir los horarios no cambia de huella.
+                **({"horario": {k: g["horario"][k] for k in ("calentamiento", "camara", "pista")}}
+                   if g.get("horario") else {}),
                 "atletas": [{"nombre": a["nombre"], "dorsal": a["dorsal"], "categoria": a["categoria"],
                              "mi": a.get("mi", ""), "calle": a.get("calle", ""), "orden": a.get("orden", "")}
                             for a in sorted(atletas, key=_orden_salida)],
             })
     entradas.sort(key=lambda e: (_minutos(e["hora"]), _minutos(e["hora_grupo"]), e["descripcion"]))
+    estado_horarios = (jornada.get("horarios") or {}).get("estado")
     return {
         "jornada": jornada["nombre"],
         "fecha": jornada["fecha"],
         "lugar": jornada["lugar"],
         "club": suscripcion.nombres[0],
+        # «ok» (PDF leído) o «error»; sin PDF publicado no hay clave.
+        **({"horarios": estado_horarios} if estado_horarios in ("ok", "error") else {}),
         "pruebas": entradas,
     }
 
@@ -214,16 +250,48 @@ def cuerpo_texto(contenido):
         f"Club: {contenido['club']}",
         "",
     ]
+    if aviso_error_horarios(contenido):
+        lineas += [f"(!) {AVISO_ERROR_HORARIOS}", ""]
     for e in contenido["pruebas"]:
         nota = nota_hora_prueba(e)
         lineas.append(f"{e['hora']}  {e['descripcion']} - {e['grupo']} ({e['hora_grupo']})"
                       + (f" - {nota}" if nota else ""))
+        horarios = texto_horarios(e)
+        marca = marca_horarios(contenido, e)
+        if horarios:
+            lineas.append(f"       {horarios}")
+        elif marca:
+            lineas.append(f"       (!) {marca}")
         for a in e["atletas"]:
             datos = [x for x in (texto_posicion(a), texto_mi(a)) if x]
             lineas.append(f"       {a['nombre']} (dorsal {a['dorsal']}, {a['categoria']}) - {' - '.join(datos)}")
         lineas.append("")
     lineas.append("El PDF adjunto contiene lo mismo, listo para imprimir.")
     return "\n".join(lineas) + "\n"
+
+
+# Estilos en línea y sin imágenes (los clientes de correo ignoran hojas de estilo y bloquean imágenes):
+# el símbolo de aviso es texto dentro de un círculo con borde.
+_ICONO_HTML = ('<span style="display:inline-block;width:15px;height:15px;border:1.5px solid #8a5a00;'
+               'border-radius:50%;text-align:center;font-size:11px;line-height:15px;font-weight:bold;">!</span>')
+
+
+def _html_horarios(contenido, entrada):
+    """Tira de horas del grupo, marca de «no disponibles» o nada."""
+    e = html.escape
+    horas = horas_horario(entrada)
+    if horas:
+        celdas = "".join(
+            f'<td style="padding:3px 14px 3px 0;"><div style="font-size:11px;color:{"#1a5fb4" if dest else "#666"};">'
+            f'{e(etq)}</div><div style="font-size:15px;font-weight:bold;color:{"#1a5fb4" if dest else "#222"};">'
+            f'{e(hora)}</div></td>' for etq, hora, dest in horas)
+        return ('<table cellpadding="0" cellspacing="0" style="margin:2px 0 8px;border-collapse:collapse;">'
+                f'<tr>{celdas}</tr></table>')
+    marca = marca_horarios(contenido, entrada)
+    if marca:
+        return ('<div style="margin:2px 0 8px;font-size:13px;color:#8a5a00;background:#fbf0d9;padding:6px 10px;">'
+                f'{_ICONO_HTML}&nbsp; {e(marca)}</div>')
+    return ""
 
 
 def cuerpo_html(contenido):
@@ -243,6 +311,9 @@ def cuerpo_html(contenido):
         f'<p style="margin:0 0 4px;font-size:14px;">{e(contenido["fecha"])} &middot; {e(contenido["lugar"])}</p>',
         f'<p style="margin:0 0 16px;font-size:14px;"><b>Club:</b> {e(contenido["club"])}</p>',
     ]
+    if aviso_error_horarios(contenido):
+        partes.append('<div style="margin:0 0 14px;font-size:14px;color:#8a5a00;background:#fbf0d9;'
+                      f'border:1px solid #8a5a00;padding:10px 12px;">{_ICONO_HTML}&nbsp; {e(AVISO_ERROR_HORARIOS)}</div>')
     for p in contenido["pruebas"]:
         nota = nota_hora_prueba(p)
         partes.append(
@@ -250,6 +321,7 @@ def cuerpo_html(contenido):
             f'<div style="font-size:16px;"><b>{e(p["hora"])}</b> &nbsp;<b>{e(p["descripcion"])}</b></div>'
             f'<div style="font-size:13px;color:#555;margin:2px 0 6px;">{e(p["grupo"])} &middot; {e(p["hora_grupo"])}'
             + (f' &middot; {e(nota)}' if nota else '') + '</div>'
+            + _html_horarios(contenido, p) +
             '<table cellpadding="3" cellspacing="0" style="font-size:14px;border-collapse:collapse;">')
         for a in p["atletas"]:
             partes.append(
@@ -339,7 +411,8 @@ def avisar_clubes(jornada, raiz, simular=False, enviar=None, generar_pdf=None,
             (enviar or correo.enviar)(config, mensaje)
         except Exception as e:  # un club fallido no detiene a los demás
             resultado["fallidos"].append(s.nombres[0])
-            avisar(f"AVISO: no se ha podido enviar el aviso a {s.nombres[0]}: {type(e).__name__}: {e}")
+            avisar(f"AVISO: no se ha podido enviar el aviso a {s.nombres[0]}: "
+                   f"{type(e).__name__}: {correo.sin_secretos(e, config)}")
             continue
         registro[clave] = huella
         escribir_registro(ruta_registro, registro)
@@ -354,3 +427,85 @@ def avisar_clubes(jornada, raiz, simular=False, enviar=None, generar_pdf=None,
 def _generar_pdf(contenido):
     from .aviso_pdf import generar_pdf  # fpdf2 solo se importa si hay algo que enviar
     return generar_pdf(contenido)
+
+
+# --- aviso al servicio técnico si no se pueden leer los horarios --------------------------------------------
+
+def huella_error_horarios(horarios):
+    """Huella del error (tipo y PDF, sin el mensaje, que puede cambiar de una ejecución a otra)."""
+    texto = f"{horarios.get('tipo', '')}|{horarios.get('url', '')}"
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+
+def _direcciones(destinos):
+    """«1 dirección» o «2 direcciones»: las direcciones son de correo.json y no se muestran."""
+    return f"{len(destinos)} dirección" if len(destinos) == 1 else f"{len(destinos)} direcciones"
+
+
+def asunto_soporte(jornada):
+    return f"Error leyendo los horarios de la FAM: jornada {jornada['id']}"
+
+
+def cuerpo_soporte(jornada):
+    """Texto del aviso técnico: qué ha fallado y qué verificar. Nunca datos de atletas ni de clubes."""
+    h = jornada["horarios"]
+    return "\n".join([
+        "No se han podido leer los horarios (calentamiento, cámara y pista) del PDF de la FAM.",
+        "Los clubes han recibido su aviso con «" + AVISO_ERROR_HORARIOS + "».",
+        "",
+        f"Jornada: {jornada['id']} - {jornada['nombre']} ({jornada['fecha']})",
+        f"Índice de la jornada: {jornada.get('url', '')}",
+        f"PDF de horarios: {h.get('url') or '(sin enlace válido)'}",
+        f"Tipo de error: {h.get('tipo', '')}",
+        f"Detalle: {h.get('mensaje', '')}",
+        f"Extraído en: {jornada.get('extraido_en', '')}",
+        "",
+        "Hay que verificar si ha cambiado la integración con la Federación: si el PDF sigue enlazado, si "
+        "ha cambiado su formato o si la FAM está rechazando las peticiones. Mientras tanto, la web y los "
+        "avisos indican a las familias que verifiquen los horarios a mano.",
+        "",
+    ])
+
+
+def avisar_soporte(jornada, raiz, simular=False, motivo_sin_envio="simulación", enviar=None,
+                   mostrar=print, avisar=print):
+    """Avisa al servicio técnico de que no se han podido leer los horarios de la FAM.
+
+    Devuelve ``None`` (no hay error), ``"enviado"``, ``"omitido"`` (ya avisado de ese mismo error),
+    ``"simulado"`` o ``"fallido"``. Nunca lanza: un fallo aquí no debe impedir nada más.
+    Con ``simular`` no se envía ni se registra; ``motivo_sin_envio`` dice por qué (simulación o sin avisos).
+    """
+    horarios = jornada.get("horarios") or {}
+    if horarios.get("estado") != "error":
+        return None
+    raiz = Path(raiz)
+    huella = huella_error_horarios(horarios)
+    clave = f"{jornada['id']}|soporte"
+    ruta_registro = raiz / RUTA_REGISTRO
+    registro = leer_registro(ruta_registro)
+    if registro.get(clave) == huella:
+        mostrar("Aviso técnico: ya enviado para este error, sin cambios.")
+        return "omitido"
+    try:
+        config = correo.cargar_config(raiz / "correo.json")
+        destinos = correo.destinos_soporte(config)
+        if not destinos:
+            raise correo.CorreoNoConfigurado("falta «soporte» (direcciones del servicio técnico) en correo.json")
+    except correo.CorreoNoConfigurado as e:
+        avisar(f"AVISO: no se avisa al servicio técnico de que fallan los horarios: {e}")
+        return "fallido"
+    if simular:
+        mostrar(f"Aviso técnico ({motivo_sin_envio}): se avisaría al servicio técnico "
+                f"({_direcciones(destinos)}).")
+        return "simulado"
+    try:
+        mensaje = correo.construir_mensaje_texto(config, destinos, asunto_soporte(jornada), cuerpo_soporte(jornada))
+        (enviar or correo.enviar)(config, mensaje)
+    except Exception as e:  # el fallo del aviso técnico no detiene nada
+        avisar(f"AVISO: no se ha podido avisar al servicio técnico: "
+               f"{type(e).__name__}: {correo.sin_secretos(e, config)}")
+        return "fallido"
+    registro[clave] = huella
+    escribir_registro(ruta_registro, registro)
+    mostrar(f"Aviso técnico: enviado ({_direcciones(destinos)}).")
+    return "enviado"

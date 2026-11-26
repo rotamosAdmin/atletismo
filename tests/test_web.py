@@ -51,3 +51,22 @@ def test_fichero_compartible(tmp_path):
     # el JSON incrustado no puede cerrar la etiqueta <script>
     datos = html.split("window.JORNADA_INCRUSTADA = ", 1)[1].split(";</script>", 1)[0]
     assert "</" not in datos
+
+
+def test_fichero_compartible_con_horarios(tmp_path):
+    from fam.salida import datos_publicos
+    from test_lector import pdf_de_event14
+    for nombre in ("index.html", "style.css", "app.js"):
+        shutil.copy(WEB / nombre, tmp_path / nombre)
+    j = extraer_jornada(URL_14036, obtener=ObtenerFixtures(), avisar=lambda m: None,
+                        obtener_bytes=lambda url: pdf_de_event14())
+    ruta = descarga.generar(datos_publicos(j), tmp_path)
+    html = ruta.read_text(encoding="utf-8")
+    datos = html.split("window.JORNADA_INCRUSTADA = ", 1)[1].split(";</script>", 1)[0]
+    assert '"horarios":"ok"' in datos
+    assert '"horario":{"calentamiento":"10:00","camara":"10:25","pista":"10:27"}' in datos
+    # la misma app: pinta la tira y las dos marcas, y no ofrece compartir el fichero recibido
+    assert "Horarios específicos no disponibles" in html
+    assert "Error conectando con la Federación, recomendada verificación manual" in html
+    assert "$('share').hidden = true" in html
+    assert "M-9000045-A-T-s" not in html
