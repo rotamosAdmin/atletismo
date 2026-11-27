@@ -281,7 +281,8 @@ def _leer_horarios(indice, url, pruebas, obtener_bytes, club, avisar):
     """Lee la convocatoria: escribe ``grupo["horario"]`` en las pruebas y devuelve (estado, fecha).
 
     Estados: ``no_publicado`` (el índice no enlaza ningún PDF), ``error`` (no se ha podido descargar
-    o leer) y ``ok`` (con el informe de grupos identificados). La fecha es la de la convocatoria, o
+    o leer), ``ok`` (con el informe de grupos identificados) y ``sin_leer`` (hay enlace, pero el
+    descargador no sabe bajar PDF; no se publica). La fecha es la de la convocatoria, o
     None; se obtiene aunque la tabla de horarios no se entienda. Un fallo del PDF nunca interrumpe la
     extracción; la falta de la librería de PDF sí (es un problema local, no de la Federación).
     """
@@ -291,8 +292,10 @@ def _leer_horarios(indice, url, pruebas, obtener_bytes, club, avisar):
         avisar(f"AVISO: no se han podido leer los horarios (enlace): {e}")
         href = indice.get("horarios_href", "")
         return {"estado": "error", "url": href, "tipo": "enlace", "mensaje": str(e)}, None
-    if destino is None or obtener_bytes is None:
+    if destino is None:
         return {"estado": "no_publicado"}, None
+    if obtener_bytes is None:
+        return {"estado": "sin_leer"}, None
 
     tipo, fecha = "descarga", None
     try:

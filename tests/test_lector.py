@@ -345,6 +345,12 @@ def test_sin_enlace_la_jornada_se_publica_sin_error():
 
 def test_descargador_inyectado_sin_bytes_no_lee_horarios():
     j = extraer_jornada(URL_14036, obtener=ObtenerFixtures(), avisar=lambda m: None)
+    assert j["horarios"] == {"estado": "sin_leer"}  # hay enlace: no es lo mismo que no publicado
+
+
+def test_sin_enlace_es_no_publicado_aunque_no_se_puedan_bajar_pdf():
+    html = re.sub(r'<div id="scheduleDiv">.*?</div>', "", leer_fixture("14036_index.html"), flags=re.S)
+    j = extraer_jornada(URL_14036, obtener=ObtenerFixtures({URL_14036: html}), avisar=lambda m: None)
     assert j["horarios"] == {"estado": "no_publicado"}
 
 

@@ -5,8 +5,7 @@ import unicodedata
 from fpdf import FPDF
 
 from .avisos import (
-    AVISO_ERROR_HORARIOS, aviso_error_horarios, marca_horarios, nota_hora_prueba, texto_horarios, texto_mi,
-    texto_posicion,
+    aviso_error_horarios, marca_horarios, nota_hora_prueba, texto_horarios, texto_mi, texto_posicion,
 )
 
 # dorsal, atleta, categoría, calle/orden, MI (suman 180 mm: A4 con márgenes de 15 mm)
@@ -50,14 +49,27 @@ def _alto_bloque(contenido, entrada):
 
 
 def _marca(pdf, texto, borde=0.2):
-    """Recuadro gris con borde y «(!)» en negrita: se distingue también impreso en blanco y negro."""
+    """Recuadro gris con borde y «(!)» en negrita: se distingue también impreso en blanco y negro.
+
+    El texto ocupa las líneas que necesite; el «(!)» queda junto a la primera.
+    """
     pdf.set_fill_color(238, 238, 238)
     pdf.set_draw_color(0, 0, 0)
     pdf.set_line_width(borde)
     pdf.set_font("Helvetica", "B", 10)
-    pdf.cell(pdf.get_string_width("(!) ") + 2 * pdf.c_margin, ALTO_FILA, "(!)", border="LTB", fill=True)
+    ancho_signo = pdf.get_string_width("(!) ") + 2 * pdf.c_margin
     pdf.set_font("Helvetica", "", 10)
-    pdf.cell(0, ALTO_FILA, latin1(texto), border="RTB", fill=True, new_x="LMARGIN", new_y="NEXT")
+    ancho = pdf.epw - ancho_signo
+    lineas = pdf.multi_cell(ancho, ALTO_FILA, latin1(texto), align="L", dry_run=True, output="LINES")
+    alto = ALTO_FILA if len(lineas) == 1 else 5.5  # varias líneas, más juntas
+    x, y = pdf.get_x(), pdf.get_y()
+    pdf.cell(ancho_signo, alto * len(lineas), "", border="LTB", fill=True)
+    pdf.set_xy(x, y)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(ancho_signo, alto, "(!)")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.multi_cell(ancho, alto, latin1(texto), border="RTB", align="L", fill=True,
+                   new_x="LMARGIN", new_y="NEXT")
     pdf.set_line_width(0.2)
 
 
@@ -103,7 +115,7 @@ def generar_pdf(contenido):
     if contenido.get("datos"):
         pdf.cell(0, 6, latin1(contenido["datos"]), new_x="LMARGIN", new_y="NEXT")
     if aviso_error_horarios(contenido):
-        _marca(pdf, AVISO_ERROR_HORARIOS, borde=0.5)
+        _marca(pdf, aviso_error_horarios(contenido), borde=0.5)
     pdf.ln(4)
 
     for entrada in contenido["pruebas"]:

@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from . import correo
 from .club import Club
-from .salida import estado_jornada, horario_publico
+from .salida import estado_jornada, horario_publico, horarios_publicados
 from .texto import normalizar_club
 
 ESTADO_AVISABLE = "Lista de salida"
@@ -149,7 +149,9 @@ def texto_hora_datos(extraido_en):
 
 
 MARCA_SIN_HORARIOS = "Horarios específicos no disponibles"
-AVISO_ERROR_HORARIOS = "Error conectando con la Federación, recomendada verificación manual"
+# El mismo texto que AVISO_HORARIOS en web/app.js (lo comprueba tests/web.test.js).
+AVISO_ERROR_HORARIOS = ("Error verificando horarios de cámara de llamada (PDF no accesible), "
+                        "recomendada verificación manual posterior")
 ETIQUETAS_HORARIO = (("calentamiento", "Calentamiento"), ("camara", "Cámara"), ("pista", "Pista"))
 
 
@@ -179,8 +181,8 @@ def marca_horarios(contenido, entrada):
 
 
 def aviso_error_horarios(contenido):
-    """Aviso general cuando no se ha podido leer el PDF de horarios de la FAM."""
-    return AVISO_ERROR_HORARIOS if contenido.get("horarios") == "error" else ""
+    """Aviso general cuando no se ha podido leer el PDF de horarios de la FAM o no hay enlace; si no, vacío."""
+    return contenido.get("aviso_horarios", "")
 
 
 def nota_hora_prueba(entrada):
@@ -223,7 +225,7 @@ def contenido_aviso(jornada, suscripcion):
                             for a in sorted(atletas, key=_orden_salida)],
             })
     entradas.sort(key=lambda e: (_minutos(e["hora"]), _minutos(e["hora_grupo"]), e["descripcion"]))
-    estado_horarios = (jornada.get("horarios") or {}).get("estado")
+    horarios = horarios_publicados(jornada)
     datos = texto_hora_datos(hora_datos_del_club(jornada, suscripcion))
     return {
         "jornada": jornada["nombre"],
@@ -231,8 +233,10 @@ def contenido_aviso(jornada, suscripcion):
         "lugar": jornada["lugar"],
         "club": suscripcion.nombres[0],
         **({"datos": datos} if datos else {}),  # no cuenta en la huella (ver resumen)
-        # «ok» (PDF leído) o «error»; sin PDF publicado no hay clave.
-        **({"horarios": estado_horarios} if estado_horarios in ("ok", "error") else {}),
+        # «ok» (PDF leído) o «error» (no se ha podido leer o no hay enlace).
+        **({"horarios": horarios} if horarios else {}),
+        # El texto va en el contenido para que, si cambia, cambie la huella y se reenvíe.
+        **({"aviso_horarios": AVISO_ERROR_HORARIOS} if horarios == "error" else {}),
         "pruebas": entradas,
     }
 
@@ -286,7 +290,7 @@ def cuerpo_texto(contenido):
         "",
     ]
     if aviso_error_horarios(contenido):
-        lineas += [f"(!) {AVISO_ERROR_HORARIOS}", ""]
+        lineas += [f"(!) {aviso_error_horarios(contenido)}", ""]
     for e in contenido["pruebas"]:
         nota = nota_hora_prueba(e)
         lineas.append(f"{e['hora']}  {e['descripcion']} - {e['grupo']} ({e['hora_grupo']})"
@@ -349,7 +353,8 @@ def cuerpo_html(contenido):
     ]
     if aviso_error_horarios(contenido):
         partes.append('<div style="margin:0 0 14px;font-size:14px;color:#8a5a00;background:#fbf0d9;'
-                      f'border:1px solid #8a5a00;padding:10px 12px;">{_ICONO_HTML}&nbsp; {e(AVISO_ERROR_HORARIOS)}</div>')
+                      f'border:1px solid #8a5a00;padding:10px 12px;">{_ICONO_HTML}&nbsp; '
+                      f'{e(aviso_error_horarios(contenido))}</div>')
     for p in contenido["pruebas"]:
         nota = nota_hora_prueba(p)
         partes.append(

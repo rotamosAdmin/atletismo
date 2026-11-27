@@ -209,8 +209,7 @@ preferible no mostrar nada que una hora equivocada.
 |---|---|---|
 | Grupo con alguna hora | Tira con las horas que haya, con el inicio resaltado | La misma tira bajo cada grupo |
 | Grupo sin ninguna hora | «Horarios específicos no disponibles» en ese grupo | La misma marca (recuadro con «(!)», visible también impreso en blanco y negro) |
-| No se puede leer el PDF | «Error conectando con la Federación, recomendada verificación manual» al inicio | El mismo aviso al principio; el resto del aviso sale igual |
-| La FAM aún no ha publicado el PDF | Sin horarios ni avisos | Sin horarios ni avisos |
+| No se puede leer el PDF, o la jornada no enlaza ninguno | «Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior» al inicio | El mismo aviso al principio; el resto del aviso sale igual |
 
 - La ejecución resume lo leído: `Horarios: 33 de 33 grupos identificados (PDF gallur_….pdf)` y, uno a uno, los
   grupos sin horarios o con horas incompletas, con el motivo. Los del **club propio** salen como `AVISO`.
@@ -218,12 +217,13 @@ preferible no mostrar nada que una hora equivocada.
   columnas de hora que no tenga la tabla. Si la FAM cambiara el título de una columna, esa hora dejaría de
   verse y solo lo delataría este aviso.
 - Una tabla sin columna «Inicio», «Prueba» o de grupo o serie cuenta como PDF no legible.
-- Si el PDF falla (descarga, formato o plantilla), la jornada **se publica igualmente** sin horarios y con
-  las horas de la FAM, también las que una ejecución anterior hubiera sustituido (la
-  [fecha](#fecha-de-la-jornada), en cambio, se conserva).
+- Si el PDF falla (enlace, descarga, formato o plantilla) o la FAM no lo enlaza, la jornada **se publica
+  igualmente** sin horarios y con las horas de la FAM, también las que una ejecución anterior hubiera
+  sustituido (la [fecha](#fecha-de-la-jornada), en cambio, se conserva). El aviso es el mismo en todos los
+  casos.
 - Si la FAM corrige el PDF, basta con volver a lanzar la jornada: la web se actualiza y, mientras la
   jornada esté en lista de salida, el aviso se **reenvía completo** a los clubes cuyo contenido haya cambiado
-  (también cuando pasa a llevar, o a dejar de llevar, el aviso de error).
+  (también cuando pasa a llevar, o a dejar de llevar, el aviso de error, o cuando cambia su texto).
 - Se necesita `pdfplumber` (está en `requirements.txt`).
 
 ### Aviso al servicio técnico
@@ -239,6 +239,8 @@ enlace del PDF y el tipo de error, y **nunca datos de atletas**.
 - Con `--simular-avisos` o `--sin-avisos` no se envía y la salida indica que se habría avisado.
 - Un grupo suelto sin identificar **no** lo dispara: es el caso normal de un error del organizador y queda a
   la vista en la salida y en las marcas.
+- Una jornada **sin PDF enlazado tampoco**: la web y los avisos lo indican, pero no hay nada que revisar
+  mientras la FAM no lo publique (la ejecución dice `Horarios: el índice no enlaza ningún PDF`).
 - Si falta `soporte`, o el envío falla, se informa y todo lo demás continúa.
 - Para probarlo sin esperar a un fallo real, fuerza un error de descarga (escribe en `web/` en local, no
   publica; con `--simular-avisos` no envía nada):
@@ -344,7 +346,8 @@ plano, que es la que muestra un cliente de correo sin HTML:
 - Una vez por jornada y club: al relanzar (p. ej. con resultados) no se reenvía si el PDF no cambia (la
   [hora de los datos](#hora-de-los-datos) no cuenta). Si cambia la fecha, una hora, un horario de
   calentamiento, cámara o pista, una prueba, los atletas del club, o la calle, el orden o la MI de alguno,
-  o el aviso pasa a llevar (o a dejar de llevar) el error de lectura de horarios, se envía de nuevo.
+  o el aviso pasa a llevar (o a dejar de llevar) el error de lectura de horarios, o cambia el texto de
+  ese error, se envía de nuevo.
 - Lo enviado se anota en `.avisos/enviados.json` (local, no versionado). Un envío fallido no se anota y
   se reintenta en la siguiente publicación. Para forzar el reenvío a un club, borra su entrada. Al ser
   local, publicar desde otro ordenador reenvía los avisos de la jornada: por eso, con la publicación

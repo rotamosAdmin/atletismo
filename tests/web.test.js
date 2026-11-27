@@ -180,6 +180,15 @@ test('La hora de los datos es la de Madrid en un dispositivo con otra zona horar
   }
 });
 
+test('El aviso de error de horarios es el mismo que el del correo', () => {
+  const python = execFileSync(process.env.PYTHON || 'python',
+    ['-c', 'import sys; from fam.avisos import AVISO_ERROR_HORARIOS as a; sys.stdout.buffer.write(a.encode())'],
+    { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+  assert.strictEqual(L.AVISO_HORARIOS, python);
+  assert.strictEqual(L.AVISO_HORARIOS,
+    'Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior');
+});
+
 test('Sin una hora válida no hay texto', () => {
   for (const v of ['', undefined, null, 'ayer']) assert.strictEqual(L.textoHoraDatos(v), '');
 });

@@ -1,11 +1,13 @@
 import copy
 import json
+import re
 import shutil
 from pathlib import Path
 
 import pytest
 
 from fam import descarga
+from fam.avisos import Suscripcion, contenido_aviso
 from fam.club import Club
 from fam.lector import extraer_jornada
 from fam.salida import (
@@ -303,7 +305,20 @@ def test_pdf_ilegible_solo_publica_la_marca_de_error(tmp_path):
     assert "secreto-del-error" not in texto and "404" not in texto
 
 
-def test_sin_pdf_no_hay_marca_de_error():
-    j = extraer_jornada(URL_14036, obtener=ObtenerFixtures(), avisar=lambda m: None)
-    assert j["horarios"]["estado"] == "no_publicado"
-    assert "horarios" not in datos_publicos(j)
+@pytest.mark.parametrize("estado,publicado", [
+    ("ok", "ok"), ("error", "error"), ("no_publicado", "error"), ("sin_leer", None),
+])
+def test_estado_de_los_horarios_publicado(tmp_path, estado, publicado):
+    j = _extraer(URL_14036)
+    j["horarios"] = {"estado": estado}
+    escribir_jornada(j, tmp_path)
+    datos = json.loads((tmp_path / "jornadas" / "14036.json").read_text(encoding="utf-8"))
+    assert datos.get("horarios") == publicado
+    assert contenido_aviso(j, Suscripcion(["A.D. Sprint"], ["a@x.es"])).get("horarios") == publicado
+
+
+def test_jornada_sin_enlace_al_pdf_publica_la_marca_de_error():
+    html = re.sub(r'<div id="scheduleDiv">.*?</div>', "", leer_fixture("14036_index.html"), flags=re.S)
+    j = _extraer(URL_14036, {URL_14036: html})
+    assert j["horarios"] == {"estado": "no_publicado"}
+    assert datos_publicos(j)["horarios"] == "error"

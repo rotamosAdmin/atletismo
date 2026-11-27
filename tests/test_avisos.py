@@ -1029,6 +1029,11 @@ def texto_pdf(pdf):
         return "\n".join(p.extract_text() or "" for p in doc.pages)
 
 
+def en_una_linea(texto):
+    """El texto de un PDF sin saltos de línea: el aviso general ocupa varias."""
+    return " ".join(texto.split())
+
+
 def las_tres_versiones(contenido):
     msg_texto = cuerpo_texto(contenido)
     return msg_texto, cuerpo_html(contenido), texto_pdf(generar_pdf(contenido))
@@ -1044,12 +1049,10 @@ def test_contenido_con_horario_solo_en_los_grupos_que_lo_tienen(j14036):
     assert c["pruebas"][0]["horario"] == {"calentamiento": "10:00", "camara": "10:25", "pista": "10:27"}
 
 
-def test_contenido_sin_pdf_no_cambia_ni_de_forma_ni_de_huella(j14036):
-    sin_clave = contenido_aviso(j14036, SPRINT)
-    assert "horarios" not in sin_clave and all("horario" not in e for e in sin_clave["pruebas"])
-    no_publicado = copy.deepcopy(j14036)
-    no_publicado["horarios"] = {"estado": "no_publicado"}
-    assert resumen(contenido_aviso(no_publicado, SPRINT)) == resumen(sin_clave)
+def test_contenido_sin_leer_los_horarios_no_dice_nada_de_ellos(j14036):
+    assert j14036["horarios"] == {"estado": "sin_leer"}
+    c = contenido_aviso(j14036, SPRINT)
+    assert "horarios" not in c and all("horario" not in e for e in c["pruebas"])
 
 
 def test_contenido_con_horarios_no_cuela_otros_datos(j14036):
@@ -1067,8 +1070,10 @@ def test_textos_de_horarios():
     assert marca_horarios({"horarios": "ok"}, {}) == MARCA_SIN_HORARIOS
     assert marca_horarios({"horarios": "ok"}, e) == ""
     assert marca_horarios({"horarios": "error"}, {}) == "" and marca_horarios({}, {}) == ""
-    assert aviso_error_horarios({"horarios": "error"}) == AVISO_ERROR_HORARIOS
+    assert aviso_error_horarios({"horarios": "error", "aviso_horarios": "x"}) == "x"
     assert aviso_error_horarios({"horarios": "ok"}) == "" and aviso_error_horarios({}) == ""
+    assert AVISO_ERROR_HORARIOS == ("Error verificando horarios de cámara de llamada (PDF no accesible), "
+                                    "recomendada verificación manual posterior")
 
 
 # 6.1 y 6.2 las tres versiones llevan lo mismo
@@ -1112,7 +1117,7 @@ def test_pdf_ilegible_pone_el_aviso_general_y_ninguna_marca_por_grupo(j14036):
     c = contenido_aviso(con_horarios(j14036, estado="error"), SPRINT)
     texto, html_, pdf = las_tres_versiones(c)
     assert texto.count(AVISO_ERROR_HORARIOS) == 1 and f"(!) {AVISO_ERROR_HORARIOS}" in texto
-    assert AVISO_ERROR_HORARIOS in html_ and f"(!) {AVISO_ERROR_HORARIOS}" in pdf
+    assert AVISO_ERROR_HORARIOS in html_ and f"(!) {AVISO_ERROR_HORARIOS}" in en_una_linea(pdf)
     assert MARCA_SIN_HORARIOS not in texto + html_ + pdf and "Calentamiento" not in texto + pdf
     assert "Belufenivu" not in texto  # el resto del aviso sigue siendo solo del club
     assert "Tadopevan Supisagises Fenozevava" in texto  # y lleva los atletas, calle u orden y MI de siempre
@@ -1175,7 +1180,7 @@ def test_primer_aviso_con_el_pdf_ilegible_lleva_el_aviso_de_error(raiz, j14036):
         assert AVISO_ERROR_HORARIOS in m.get_body(("plain",)).get_content()
         assert AVISO_ERROR_HORARIOS in m.get_body(("html",)).get_content()
         pdf = next(m.iter_attachments()).get_content()
-        assert AVISO_ERROR_HORARIOS in texto_pdf(pdf)
+        assert AVISO_ERROR_HORARIOS in en_una_linea(texto_pdf(pdf))
 
 
 def test_fallo_posterior_del_pdf_reenvia_con_el_aviso_de_error(raiz, j14036):
@@ -1202,17 +1207,78 @@ def test_recuperacion_tras_un_error_reenvia_completo(raiz, j14036):
     assert TIRA_A in cuerpo and AVISO_ERROR_HORARIOS not in cuerpo
 
 
-def test_registro_anterior_a_los_horarios_no_reenvia_sin_pdf_y_si_con_horarios(raiz, j14036):
-    # registro escrito por la versión anterior: huella del contenido sin ninguna clave de horarios
+def test_registro_anterior_a_los_horarios_reenvia_con_horarios(raiz, j14036):
+    # registro escrito por una versión anterior: huella del contenido sin ninguna clave de horarios
     registro = {f"{j14036['id']}|{s.clave}": resumen(contenido_aviso(j14036, s)) for s in (SPRINT, VALDEMORO)}
     escribir_registro(raiz / ".avisos" / "enviados.json", registro)
-    sin_pdf = copy.deepcopy(j14036)
-    sin_pdf["horarios"] = {"estado": "no_publicado"}
-    enviar = Enviador()
-    res, _, _ = _avisar(sin_pdf, raiz, enviar)
-    assert enviar.mensajes == [] and res["omitidos"] == ["A.D. Sprint", "A.A. Valdemoro"]
-    res, _, _ = _avisar(con_horarios(j14036), raiz, enviar)
+    res, _, _ = _avisar(con_horarios(j14036), raiz, Enviador())
     assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]  # una sola vez, porque el contenido ha cambiado
+    res, _, _ = _avisar(con_horarios(j14036), raiz, Enviador())
+    assert res["enviados"] == []
+
+
+@pytest.mark.parametrize("datos", ["2026-11-26T15:45:00+00:00", ""])
+def test_el_mensaje_de_error_se_lee_entero_dentro_de_los_margenes(j14036, datos):
+    j14036["extraido_en"] = datos
+    pdf = generar_pdf(contenido_aviso(con_horarios(j14036, estado="error"), SPRINT))
+    margen = 15 * 72 / 25.4  # en puntos
+    with pdfplumber.open(io.BytesIO(pdf)) as doc:
+        pagina = doc.pages[0]
+        palabras = pagina.extract_words()
+        assert all(p["x0"] >= margen and p["x1"] <= pagina.width - margen for p in palabras)
+        texto = " ".join(pagina.extract_text().split())
+        assert f"(!) {AVISO_ERROR_HORARIOS}" in texto
+        # el recuadro también queda dentro de los márgenes y las pruebas empiezan por debajo
+        assert all(r["x0"] >= margen - 0.1 and r["x1"] <= pagina.width - margen + 0.1 for r in pagina.rects)
+        fin = max(p["bottom"] for p in palabras if p["text"] == "posterior")
+        assert fin < next(p["top"] for p in palabras if p["text"] == "Longitud")
+
+
+# reenvío al cambiar el texto del aviso
+
+TEXTO_ANTERIOR = "Error conectando con la Federación, recomendada verificación manual"
+
+
+def _registrar(raiz, jornada, quitar):
+    """Registro como lo dejó la versión anterior: la huella del contenido sin las claves ``quitar``."""
+    registro = {}
+    for s in (SPRINT, VALDEMORO):
+        c = contenido_aviso(jornada, s)
+        registro[f"{jornada['id']}|{s.clave}"] = resumen({k: v for k, v in c.items() if k not in quitar})
+    escribir_registro(raiz / ".avisos" / "enviados.json", registro)
+
+
+@pytest.mark.parametrize("estado,quitar", [
+    ("error", ("aviso_horarios",)),                      # llevaba el texto anterior (no estaba en el contenido)
+    ("no_publicado", ("aviso_horarios", "horarios")),    # sin enlace no llevaba ningún mensaje
+])
+def test_un_aviso_enviado_con_el_texto_anterior_o_sin_mensaje_se_reenvia(raiz, j14036, estado, quitar):
+    j = con_horarios(j14036, estado=estado)
+    _registrar(raiz, j, quitar)
+    enviar = Enviador()
+    res, _, _ = _avisar(j, raiz, enviar)
+    assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
+    for m in enviar.mensajes:
+        for cuerpo in (m.get_body(("plain",)).get_content(), m.get_body(("html",)).get_content()):
+            assert AVISO_ERROR_HORARIOS in cuerpo and TEXTO_ANTERIOR not in cuerpo
+    res, _, _ = _avisar(j, raiz, Enviador())
+    assert res["enviados"] == []  # una sola vez
+
+
+def test_del_enlace_roto_a_sin_enlace_no_se_reenvia(raiz, j14036):
+    _avisar(con_horarios(j14036, estado="error"), raiz, Enviador())
+    enviar = Enviador()
+    res, _, _ = _avisar(con_horarios(j14036, estado="no_publicado"), raiz, enviar)
+    assert enviar.mensajes == [] and res["omitidos"] == ["A.D. Sprint", "A.A. Valdemoro"]
+
+
+def test_un_aviso_con_horarios_enviado_antes_del_cambio_de_texto_no_se_reenvia(raiz, j14036):
+    j = con_horarios(j14036)
+    assert "aviso_horarios" not in contenido_aviso(j, SPRINT)  # su huella es la de antes
+    _registrar(raiz, j, ("aviso_horarios",))
+    enviar = Enviador()
+    res, _, _ = _avisar(j, raiz, enviar)
+    assert enviar.mensajes == [] and res["omitidos"] == ["A.D. Sprint", "A.A. Valdemoro"]
 
 
 # --- horarios con solo algunas horas ---------------------------------------------------------------------------
@@ -1472,6 +1538,17 @@ def test_sin_pdf_ilegible_no_hay_aviso_tecnico(cli_env, capsys):
     assert _lanzar(raiz, "--publicar") == 0
     assert "Aviso técnico" not in capsys.readouterr().out
     assert all("horarios" not in m["Subject"] for m in enviar.mensajes)
+
+
+def test_jornada_sin_enlace_avisa_a_los_clubes_pero_no_al_servicio_tecnico(cli_error, j14036, monkeypatch, capsys):
+    raiz, enviar = cli_error
+    j14036["horarios"] = {"estado": "no_publicado"}
+    monkeypatch.setattr(cli, "extraer_jornada", lambda *a, **k: j14036)
+    assert _lanzar(raiz, "--publicar") == 0
+    assert "Aviso técnico" not in capsys.readouterr().out
+    assert enviar.mensajes and _para_soporte(enviar) == []
+    for m in enviar.mensajes:
+        assert AVISO_ERROR_HORARIOS in m.get_body(("plain",)).get_content()
 
 
 def test_el_fallo_del_aviso_tecnico_no_cambia_el_codigo_de_salida(cli_error, monkeypatch, capsys):

@@ -128,10 +128,13 @@
       { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
 
+  // El mismo texto que AVISO_ERROR_HORARIOS en fam/avisos.py (lo comprueba tests/web.test.js).
+  const AVISO_HORARIOS = 'Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior';
+
   /** Aspecto del botón del fichero: «compartir» solo si el navegador puede compartir ficheros y el dispositivo es táctil. */
   const modoBoton = (puedeCompartir, tactil) => (puedeCompartir && tactil ? 'compartir' : 'descargar');
 
-  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, modoBoton, seleccionar, porHora, porAtleta, horasDe, horarioDe, textoHoraDatos };
+  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, modoBoton, seleccionar, porHora, porAtleta, horasDe, horarioDe, textoHoraDatos, AVISO_HORARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = logica;
   if (typeof document === 'undefined') return;
 
@@ -187,7 +190,6 @@
   const etiquetaPosicion = a => (a.calle && a.calle !== '0') ? 'Calle ' + esc(a.calle) : (a.orden ? 'Orden ' + esc(a.orden) : '');
   const ordenNum = a => +(a.calle && a.calle !== '0' ? a.calle : a.orden) || 0;
 
-  const AVISO_HORARIOS = 'Error conectando con la Federación, recomendada verificación manual';
   const MARCA_HORARIOS = 'Horarios específicos no disponibles';
 
   /** Tira de horas del grupo, marca de «no disponibles» o nada, según horarioDe(). */

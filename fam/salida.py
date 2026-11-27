@@ -60,6 +60,15 @@ def estado_jornada(jornada):
     return "Lista de salida"
 
 
+def horarios_publicados(jornada):
+    """Lo que la web y los avisos dicen de los horarios: «ok» (PDF leído), «error» (no se puede leer o la
+    jornada no enlaza ninguno) o None (no se dice nada)."""
+    estado = (jornada.get("horarios") or {}).get("estado")
+    if estado == "no_publicado":
+        return "error"
+    return estado if estado in ("ok", "error") else None
+
+
 def filtrar_por_club(jornada, club):
     """Copia de la jornada solo con los atletas del club propio, si el alcance es «club».
 
@@ -87,7 +96,7 @@ def datos_publicos(jornada, club=None):
     sobre la jornada completa.
     """
     estado = estado_jornada(jornada)
-    estado_horarios = (jornada.get("horarios") or {}).get("estado")
+    horarios = horarios_publicados(jornada)
     jornada = {**filtrar_por_club(jornada, club), "omitidas": jornada["omitidas"]}
     return {
         "id": jornada["id"],
@@ -99,10 +108,10 @@ def datos_publicos(jornada, club=None):
         "estado": estado,
         "extraido_en": jornada["extraido_en"],
         "fuente": jornada.get("url", ""),
-        # «ok» (PDF leído) o «error» (no se ha podido leer); nunca el informe ni los motivos del error.
-        # Sin PDF publicado no hay clave. Con alcance «club» permite marcar los grupos sin horarios aunque
-        # ningún otro grupo publicado los tenga.
-        **({"horarios": estado_horarios} if estado_horarios in ("ok", "error") else {}),
+        # «ok» (PDF leído) o «error» (no se ha podido leer o no hay enlace); nunca el informe ni los motivos
+        # del error. Con alcance «club» permite marcar los grupos sin horarios aunque ningún otro grupo
+        # publicado los tenga.
+        **({"horarios": horarios} if horarios else {}),
         "pruebas": [
             {
                 "evento": p["evento"],
