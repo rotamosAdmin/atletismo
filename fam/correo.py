@@ -3,6 +3,7 @@
 import json
 import smtplib
 from email.message import EmailMessage
+from email.utils import parseaddr
 from pathlib import Path
 
 CAMPOS = ("servidor", "puerto", "usuario", "contrasena", "remitente")
@@ -36,14 +37,20 @@ CAMPOS_SECRETOS = ("contrasena", "usuario")
 
 
 def sin_secretos(texto, config):
-    """Sustituye por «***» la contraseña y el usuario si un mensaje de error los repitiera.
+    """Sustituye por «***» la contraseña, el usuario y el remitente si un mensaje de error los repitiera.
 
     Los valores de correo.json no deben llegar nunca a la salida. Ningún mensaje propio los incluye;
-    esto cubre el texto de excepciones de las librerías.
+    esto cubre el texto de excepciones de las librerías (p. ej. la lista de direcciones rechazadas, en la
+    que puede estar el remitente cuando es el destinatario visible).
     """
     texto = str(texto)
-    for campo in CAMPOS_SECRETOS:
-        valor = (config or {}).get(campo) if isinstance(config, dict) else None
+    if not isinstance(config, dict):
+        return texto
+    valores = [config.get(campo) for campo in CAMPOS_SECRETOS]
+    remitente = config.get("remitente")
+    if isinstance(remitente, str):
+        valores += [remitente, parseaddr(remitente)[1]]
+    for valor in valores:
         if isinstance(valor, str) and valor:
             texto = texto.replace(valor, "***")
     return texto
@@ -54,14 +61,18 @@ def destinos_soporte(config):
     return [d.strip() for d in config.get("soporte") or []]
 
 
-def construir_mensaje(config, destinos, asunto, cuerpo, pdf, nombre_pdf, cuerpo_html=None):
-    """Un único mensaje con todas las direcciones del club en "Para" y el PDF adjunto.
+def construir_mensaje(config, destinos, asunto, cuerpo, pdf, nombre_pdf, cuerpo_html=None, ocultos=()):
+    """Un único mensaje para todas las direcciones del club y el PDF adjunto.
 
+    ``destinos`` van en "Para" y ``ocultos`` en "Bcc", cabecera que ``send_message`` usa para el sobre y
+    no transmite. Sin destinos visibles, en "Para" figura el remitente (que recibe así una copia).
     El cuerpo va en texto plano y, si se da ``cuerpo_html``, también en HTML (multipart/alternative).
     """
     msg = EmailMessage()
     msg["From"] = config["remitente"]
-    msg["To"] = ", ".join(destinos)
+    msg["To"] = ", ".join(destinos) or config["remitente"]
+    if ocultos:
+        msg["Bcc"] = ", ".join(ocultos)
     msg["Subject"] = asunto
     msg.set_content(cuerpo)
     if cuerpo_html:

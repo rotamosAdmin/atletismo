@@ -2,6 +2,7 @@ import copy
 import hashlib
 import json
 import re
+import smtplib
 import subprocess
 from email import message_from_bytes
 
@@ -79,10 +80,45 @@ def test_avisos_invalidos_dan_error_claro(tmp_path, texto, fragmento):
         cargar_avisos(ruta)
 
 
+@pytest.mark.parametrize("direcciones,visibles,ocultas", [
+    ({"emails": ["a@x.es"]}, ["a@x.es"], []),
+    ({"emails": ["a@x.es"], "cco": []}, ["a@x.es"], []),
+    ({"cco": ["b@x.es", " c@x.es "]}, [], ["b@x.es", "c@x.es"]),
+    ({"emails": [], "cco": ["b@x.es"]}, [], ["b@x.es"]),
+    ({"emails": ["a@x.es"], "cco": ["b@x.es", "c@x.es"]}, ["a@x.es"], ["b@x.es", "c@x.es"]),
+    ({"emails": ["a@x.es", " B@X.es "], "cco": ["b@x.ES"]}, ["a@x.es"], ["b@x.ES"]),
+    ({"emails": ["Berta <b@x.es>", "a@x.es"], "cco": ["B@x.es"]}, ["a@x.es"], ["B@x.es"]),
+    ({"emails": ["b@x.es"], "cco": ["b@x.es"]}, [], ["b@x.es"]),
+])
+def test_avisos_con_copia_oculta(tmp_path, direcciones, visibles, ocultas):
+    ruta = tmp_path / "avisos.json"
+    ruta.write_text(json.dumps([{"nombres": ["A"], **direcciones}]), encoding="utf-8")
+    [s] = cargar_avisos(ruta)
+    assert (s.emails, s.cco) == (visibles, ocultas)
+
+
+@pytest.mark.parametrize("direcciones,fragmento", [
+    ({}, "alguna dirección en 'emails' o en 'cco'"),
+    ({"emails": [], "cco": []}, "alguna dirección"),
+    ({"cco": "b@x.es"}, "'cco'"),
+    ({"cco": None, "emails": ["a@x.es"]}, "'cco'"),
+    ({"cco": [""], "emails": ["a@x.es"]}, "'cco'"),
+    ({"cco": [3]}, "'cco'"),
+    ({"emails": "a@x.es", "cco": ["b@x.es"]}, "'emails'"),
+    ({"emails": ["  "], "cco": ["b@x.es"]}, "'emails'"),
+])
+def test_avisos_con_direcciones_no_validas(tmp_path, direcciones, fragmento):
+    ruta = tmp_path / "avisos.json"
+    ruta.write_text(json.dumps([{"nombres": ["A"], **direcciones}]), encoding="utf-8")
+    with pytest.raises(AvisosNoValidos, match=fragmento):
+        cargar_avisos(ruta)
+
+
 def test_avisos_ejemplo_es_valido():
     from conftest import FIXTURES
     [s] = cargar_avisos(FIXTURES.parent.parent / "avisos.ejemplo.json")
     assert s.emails == ["entrenadora@ejemplo.es"]
+    assert s.cco == ["familia1@ejemplo.es", "familia2@ejemplo.es"]
 
 
 # --- 2.2 y 2.3 selección ------------------------------------------------------------------------
@@ -604,6 +640,54 @@ def test_envio_por_ssl_en_el_465(j14036):
     assert [e[0] for e in SmtpFalso.sesiones[0].eventos] == ["conectar", "login", "cerrar"]
 
 
+class SmtpTransmite(smtplib.SMTP):
+    """``send_message`` es el de la biblioteca estándar; solo se sustituye la conexión (``sendmail``)."""
+    envios = []
+
+    def __init__(self, servidor, puerto, timeout=None):
+        super().__init__()  # sin servidor no abre ninguna conexión
+
+    def __exit__(self, *a):
+        pass
+
+    def starttls(self):
+        pass
+
+    def login(self, usuario, contrasena):
+        pass
+
+    def ehlo_or_helo_if_needed(self):
+        pass
+
+    def sendmail(self, remitente, destinos, mensaje, mail_options=(), rcpt_options=()):
+        SmtpTransmite.envios.append((remitente, list(destinos), mensaje))
+        return {}
+
+
+@pytest.mark.parametrize("visibles,ocultas,para", [
+    (["visible@ejemplo.es"], ["oculta1@ejemplo.es", "oculta2@ejemplo.es"], "visible@ejemplo.es"),
+    ([], ["oculta1@ejemplo.es", "oculta2@ejemplo.es"], CONFIG["remitente"]),
+    (["visible@ejemplo.es", "otra@ejemplo.es"], [], "visible@ejemplo.es, otra@ejemplo.es"),
+])
+def test_copia_oculta_en_el_sobre_y_no_en_el_mensaje(raiz, j14036, visibles, ocultas, para):
+    (raiz / "avisos.json").write_text(json.dumps(
+        [{"nombres": SPRINT.nombres, "emails": visibles, "cco": ocultas}]), encoding="utf-8")
+    SmtpTransmite.envios = []
+    res, _, _ = _avisar(j14036, raiz, lambda c, m: correo.enviar(c, m, fabrica_smtp=SmtpTransmite))
+    assert res["enviados"] == ["A.D. Sprint"]
+    [(remitente, sobre, transmitido)] = SmtpTransmite.envios  # un único correo
+    assert remitente == "u@ejemplo.es"
+    del_remitente = [] if visibles else ["u@ejemplo.es"]
+    assert sorted(sobre) == sorted(visibles + del_remitente + ocultas)
+    recibido = message_from_bytes(transmitido)
+    assert recibido["To"] == para
+    assert recibido["Bcc"] is None and b"bcc:" not in transmitido.lower()
+    # ni en las cabeceras ni en ninguna parte decodificada (texto, HTML y PDF)
+    todo = transmitido + b"".join(p.get_payload(decode=True) for p in recibido.walk() if not p.is_multipart())
+    for oculta in ocultas:
+        assert oculta.encode() not in todo
+
+
 def test_config_correo(tmp_path):
     with pytest.raises(correo.CorreoNoConfigurado, match="falta correo.json"):
         correo.cargar_config(tmp_path / "correo.json")
@@ -888,6 +972,20 @@ def test_simulacion_no_envia_ni_registra(raiz, j14036):
     assert not (raiz / ".avisos").exists()
     assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
     assert "sprint@ejemplo.es, otro@ejemplo.es" in mostrado[0] and "simulación" in mostrado[0]
+    assert not any("copia oculta" in linea for linea in mostrado)
+
+
+@pytest.mark.parametrize("simular", [False, True])
+@pytest.mark.parametrize("visibles,esperado", [
+    (["v@ejemplo.es"], "-> v@ejemplo.es, o1@ejemplo.es (copia oculta), o2@ejemplo.es (copia oculta)"),
+    ([], "-> o1@ejemplo.es (copia oculta), o2@ejemplo.es (copia oculta)"),
+])
+def test_la_salida_marca_las_direcciones_ocultas(raiz, j14036, simular, visibles, esperado):
+    (raiz / "avisos.json").write_text(json.dumps([{"nombres": SPRINT.nombres, "emails": visibles,
+                                                   "cco": ["o1@ejemplo.es", "o2@ejemplo.es"]}]), encoding="utf-8")
+    _, mostrado, _ = _avisar(j14036, raiz, Enviador(), simular=simular)
+    assert esperado in mostrado[0] and ("simulación" in mostrado[0]) == simular
+    assert "u@ejemplo.es" not in "\n".join(mostrado)  # el remitente no se imprime
 
 
 # --- 5.2 integración en python -m fam ------------------------------------------------------------

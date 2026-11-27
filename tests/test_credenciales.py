@@ -132,6 +132,35 @@ def test_sin_secretos_sustituye_contrasena_y_usuario():
 
 # --- los caminos de ejecución ---------------------------------------------------------------------------
 
+@pytest.mark.parametrize("simular", [False, True])
+def test_todo_en_copia_oculta_no_muestra_el_remitente(raiz, jornada, capsys, simular):
+    (raiz / "avisos.json").write_text(json.dumps([{"nombres": ["A.D. Sprint"], "cco": ["sprint@ejemplo.es"]}]),
+                                      encoding="utf-8")
+    enviados = []
+    salida, avisos_ = Salida(), Salida()
+    avisos.avisar_clubes(jornada, raiz, simular=simular, enviar=lambda c, m: enviados.append(m),
+                         mostrar=salida, avisar=avisos_)
+    assert len(enviados) == (0 if simular else 1)
+    assert any("sprint@ejemplo.es (copia oculta)" in linea for linea in salida.lineas)
+    capturado = capsys.readouterr()
+    sin_valores(salida.lineas, avisos_.lineas, capturado.out, capturado.err)
+
+
+def test_rechazo_de_todos_los_destinatarios_no_muestra_el_remitente(raiz, jornada, capsys):
+    """Con todo en copia oculta el remitente es destinatario y puede aparecer entre los rechazados."""
+    (raiz / "avisos.json").write_text(json.dumps([{"nombres": ["A.D. Sprint"], "cco": ["sprint@ejemplo.es"]}]),
+                                      encoding="utf-8")
+
+    def rechazar(config, mensaje):
+        raise smtplib.SMTPRecipientsRefused({d: (550, b"no") for d in
+                                             ("remitente-centinela@ejemplo.es", "sprint@ejemplo.es")})
+    salida, avisos_ = Salida(), Salida()
+    res = avisos.avisar_clubes(jornada, raiz, enviar=rechazar, mostrar=salida, avisar=avisos_)
+    assert res["fallidos"] == ["A.D. Sprint"] and any("***" in a for a in avisos_.lineas)
+    capturado = capsys.readouterr()
+    sin_valores(salida.lineas, avisos_.lineas, capturado.out, capturado.err)
+
+
 def test_autenticacion_rechazada_en_el_aviso_a_un_club(raiz, jornada, capsys):
     salida, avisos_ = Salida(), Salida()
     res = avisos.avisar_clubes(jornada, raiz, enviar=enviar_rechazado, mostrar=salida, avisar=avisos_)

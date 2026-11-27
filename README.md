@@ -305,16 +305,23 @@ Hay un ejemplo en `avisos.ejemplo.json`:
 [
   {
     "nombres": ["Atletismo Moralzarzal", "At. Moralzarzal"],
-    "emails": ["entrenadora@ejemplo.es"]
+    "emails": ["entrenadora@ejemplo.es"],
+    "cco": ["familia1@ejemplo.es", "familia2@ejemplo.es"]
   }
 ]
 ```
 
 - `nombres`: las formas con que el club puede figurar en la FAM (se comparan sin distinguir
   mayúsculas, acentos ni puntuación, pero una abreviatura distinta hay que añadirla).
-- `emails`: todas las direcciones del club van en "Para" de un único correo; un club nunca ve las
-  direcciones ni los atletas de otro.
+- `emails`: direcciones visibles, que van en "Para".
+- `cco` (opcional): direcciones en **copia oculta**. Reciben el mismo correo y no aparecen en el mensaje
+  que recibe nadie. Una dirección que esté en `emails` y en `cco` se trata como oculta.
+- Cada club necesita alguna dirección en `emails` o en `cco`; la otra lista puede faltar o estar vacía.
+  Todas reciben un único correo, y un club nunca ve las direcciones ni los atletas de otro.
+- Si un club tiene **todas** sus direcciones en `cco`, en "Para" figura la cuenta remitente, así que esa
+  cuenta recibe una copia de sus avisos.
 - Sin fichero, no se envía nada. Para dejar de avisar, vacía la lista o usa `--sin-avisos`.
+- Los cambios de direcciones se aplican al subir `avisos.json` a `main`.
 
 Si un club suscrito no tiene atletas en la jornada, se muestra un `AVISO` con los clubes de la jornada
 de nombre parecido, para detectar variantes del nombre que falten (p. ej. `A. Moralzarzal`).
@@ -353,6 +360,10 @@ plano, que es la que muestra un cliente de correo sin HTML:
   local, publicar desde otro ordenador reenvía los avisos de la jornada: por eso, con la publicación
   desde el móvil, ese estado vive **solo en el clon del portátil** (ver
   [Publicar desde el móvil](#publicar-desde-el-móvil)) y no se debe publicar a mano desde otra copia.
+- Añadir una dirección **no reenvía** un aviso ya enviado. Para que la reciba el destinatario nuevo,
+  borra la entrada `<id de jornada>|<club>` (p. ej. `14036|a d sprint`) de `.avisos/enviados.json` en la
+  copia desde la que se publica y vuelve a publicar la jornada, que debe seguir en Lista de salida. El
+  correo lo reciben de nuevo **todas** las direcciones del club.
 
 ### `correo.json` (credenciales de envío)
 
@@ -378,8 +389,10 @@ Copia `correo.ejemplo.json` a `correo.json` (ignorado por git) y rellénalo:
   no se envía y se informa.
 - Si falta `correo.json`, se informa y no se envía nada (la publicación no se ve afectada).
 - **Nada de este fichero se muestra jamás**: ni en la salida del comando, ni en los errores (si una
-  librería repitiera la contraseña o el usuario en un mensaje, se sustituyen por `***`), ni en los
-  correos, la web o los tests. Para comprobarlo, mira solo sus claves, no sus valores.
+  librería repitiera la contraseña, el usuario o el remitente en un mensaje, se sustituyen por `***`),
+  ni en la web o los tests. En los correos solo figura el remitente, como remitente (y en "Para" si el
+  club tiene todas sus direcciones en copia oculta). Para comprobarlo, mira solo sus claves, no sus
+  valores.
 
 ### Probar antes de enviar
 
@@ -387,11 +400,12 @@ Copia `correo.ejemplo.json` a `correo.json` (ignorado por git) y rellénalo:
 python -m fam <url> --simular-avisos
 ```
 
-Muestra, sin enviar ni anotar nada, a quién se enviaría:
+Muestra, sin enviar ni anotar nada, a quién se enviaría (las direcciones de `cco` salen marcadas como
+«copia oculta»):
 
 ```
 AVISO: el club suscrito 'Atletismo Moralzarzal' no tiene atletas en la jornada.
-Avisos (simulación): se enviaría a A.D. Sprint -> sprint@ejemplo.es, otro@ejemplo.es (18 pruebas, 181 atletas).
+Avisos (simulación): se enviaría a A.D. Sprint -> sprint@ejemplo.es, otro@ejemplo.es (copia oculta) (18 pruebas, 181 atletas).
 Avisos: 1 simulados, 0 omitidos, 0 fallidos.
 ```
 

@@ -1,6 +1,7 @@
 [
   {
     "nombres": ["Atletismo Moralzarzal", "At. Moralzarzal"],
-    "emails": ["entrenadora@ejemplo.es"]
+    "emails": ["entrenadora@ejemplo.es"],
+    "cco": ["familia1@ejemplo.es", "familia2@ejemplo.es"]
   }
 ]

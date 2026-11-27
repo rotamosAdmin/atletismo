@@ -10,6 +10,7 @@ import json
 import re
 import unicodedata
 from datetime import datetime
+from email.utils import parseaddr
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -26,12 +27,22 @@ class AvisosNoValidos(ValueError):
     pass
 
 
-class Suscripcion:
-    """Un club que quiere recibir el aviso: sus nombres en la FAM y sus direcciones."""
+def _direccion(texto):
+    """La dirección sin nombre ni mayúsculas, para reconocer repetidas («Ana <A@x.es>» es «a@x.es»)."""
+    return (parseaddr(texto)[1] or texto).casefold()
 
-    def __init__(self, nombres, emails):
+
+class Suscripcion:
+    """Un club que quiere recibir el aviso: sus nombres en la FAM y sus direcciones.
+
+    ``emails`` son las visibles y ``cco`` las de copia oculta; una que esté en las dos es oculta.
+    """
+
+    def __init__(self, nombres, emails, cco=()):
         self.nombres = nombres
-        self.emails = emails
+        self.cco = list(cco)
+        ocultas = {_direccion(d) for d in self.cco}
+        self.emails = [d for d in emails if _direccion(d) not in ocultas]
         self._normalizados = {normalizar_club(n) for n in nombres}
 
     @property
@@ -44,13 +55,31 @@ class Suscripcion:
 
 # --- 2.1 configuración -------------------------------------------------------------------------
 
+def _es_lista_de_textos(valor):
+    return isinstance(valor, list) and all(isinstance(v, str) and v.strip() for v in valor)
+
+
 def _lista_de_textos(entrada, campo, posicion):
     valor = entrada.get(campo)
-    if (not isinstance(valor, list) or not valor
-            or not all(isinstance(v, str) and v.strip() for v in valor)):
+    if not valor or not _es_lista_de_textos(valor):
         raise AvisosNoValidos(
             f"avisos.json: el club nº {posicion} necesita '{campo}' como lista de textos no vacíos")
     return [v.strip() for v in valor]
+
+
+def _direcciones_del_club(entrada, posicion):
+    """(visibles, ocultas). Cada campo puede faltar o estar vacío si el otro tiene alguna dirección."""
+    listas = []
+    for campo in ("emails", "cco"):
+        valor = entrada.get(campo, [])
+        if not _es_lista_de_textos(valor):
+            raise AvisosNoValidos(
+                f"avisos.json: el club nº {posicion} tiene '{campo}' que no es una lista de textos no vacíos")
+        listas.append([v.strip() for v in valor])
+    if not any(listas):
+        raise AvisosNoValidos(
+            f"avisos.json: el club nº {posicion} necesita alguna dirección en 'emails' o en 'cco'")
+    return listas
 
 
 def cargar_avisos(ruta):
@@ -67,9 +96,10 @@ def cargar_avisos(ruta):
     suscripciones = []
     for i, entrada in enumerate(datos, 1):
         if not isinstance(entrada, dict):
-            raise AvisosNoValidos(f"avisos.json: el club nº {i} debe ser un objeto con 'nombres' y 'emails'")
+            raise AvisosNoValidos(
+                f"avisos.json: el club nº {i} debe ser un objeto con 'nombres' y 'emails' o 'cco'")
         suscripciones.append(Suscripcion(_lista_de_textos(entrada, "nombres", i),
-                                         _lista_de_textos(entrada, "emails", i)))
+                                         *_direcciones_del_club(entrada, i)))
     return suscripciones
 
 
@@ -421,7 +451,7 @@ def avisar_clubes(jornada, raiz, simular=False, enviar=None, generar_pdf=None,
         contenido = contenido_aviso(jornada, s)
         huella = resumen(contenido)
         clave = _clave_registro(jornada["id"], s)
-        destinos = ", ".join(s.emails)
+        destinos = ", ".join(s.emails + [f"{d} (copia oculta)" for d in s.cco])
         if registro.get(clave) == huella:
             resultado["omitidos"].append(s.nombres[0])
             mostrar(f"Avisos: {s.nombres[0]}: ya enviado, sin cambios.")
@@ -448,7 +478,7 @@ def avisar_clubes(jornada, raiz, simular=False, enviar=None, generar_pdf=None,
             pdf = (generar_pdf or _generar_pdf)(contenido)
             mensaje = correo.construir_mensaje(
                 config, s.emails, asunto(contenido), cuerpo_texto(contenido),
-                pdf, nombre_pdf(jornada["id"], s), cuerpo_html(contenido))
+                pdf, nombre_pdf(jornada["id"], s), cuerpo_html(contenido), ocultos=s.cco)
             (enviar or correo.enviar)(config, mensaje)
         except Exception as e:  # un club fallido no detiene a los demás
             resultado["fallidos"].append(s.nombres[0])
