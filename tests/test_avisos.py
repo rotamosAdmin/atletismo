@@ -475,16 +475,101 @@ def test_pdf_de_varias_paginas_lleva_pie_en_todas_y_cabecera_desde_la_segunda(j1
     assert all(cabecera in p for p in por_pagina[1:])
 
 
+def _por_columna(pdf, dorsales):
+    """[(página, columna, títulos, filas de atletas, separadores)] de las columnas con alguna prueba.
+
+    Los títulos son las palabras «Prueba»/«Longitud» que abren cada prueba (con su ``top``), las filas las
+    celdas con un dorsal de ``dorsales`` y los separadores las líneas sueltas (las tablas son rectángulos).
+    """
+    import io
+    import pdfplumber
+    salida = []
+    with pdfplumber.open(io.BytesIO(pdf)) as doc:
+        for n, pagina in enumerate(doc.pages, 1):
+            mitad = pagina.width / 2
+            palabras = pagina.extract_words()
+            for col, dentro in ((0, lambda x: x < mitad), (1, lambda x: x >= mitad)):
+                titulos = sorted(w["top"] for w in palabras if w["text"] in ("Prueba", "Longitud") and dentro(w["x0"]))
+                filas = sum(1 for w in palabras if w["text"] in dorsales and dentro(w["x0"]))
+                lineas = sum(1 for l in pagina.lines if dentro(l["x0"]))
+                if titulos:
+                    salida.append((n, col, titulos, filas, lineas))
+    return salida
+
+
+def _dorsales_sprint(j):
+    return {a["dorsal"] for a in _atletas(j) if a["club"] == "A.D. Sprint"}
+
+
 @pytest.mark.parametrize("hora_grupo", [None, "11:30"])
-def test_ninguna_prueba_se_parte_entre_paginas(j14036, hora_grupo):
+def test_ninguna_prueba_se_parte_entre_columnas_ni_paginas(j14036, hora_grupo):
+    dorsales = _dorsales_sprint(j14036)
     atletas_por_prueba = len([a for a in _atletas(j14036) if a["club"] == "A.D. Sprint"])
     pdf = _pdf_de_n_pruebas(j14036, 18, hora_grupo)
     assert hora_grupo is None or pdf.count(b"Inicio prueba general") == 18
-    for pagina in _paginas(pdf):
-        pruebas = pagina.count(b"Longitud Sub 10 Masculino")
-        filas = pagina.count(b"(Sin MI)") + pagina.count(b"(MI ")
-        assert pruebas >= 1 and filas == pruebas * atletas_por_prueba
-        assert _separadores(pagina) == pruebas - 1  # la primera prueba de la página no lleva línea
+    columnas = _por_columna(pdf, dorsales)
+    assert sum(len(t) for _, _, t, _, _ in columnas) == 18
+    for _, _, titulos, filas, lineas in columnas:
+        assert filas == len(titulos) * atletas_por_prueba  # cada prueba con todos sus atletas en su columna
+        assert lineas == len(titulos) - 1  # la primera prueba de cada columna no lleva línea
+
+
+def test_pdf_apaisado(j14036):
+    import io
+    import pdfplumber
+    with pdfplumber.open(io.BytesIO(generar_pdf(contenido_aviso(j14036, SPRINT)))) as doc:
+        assert all(pg.width > pg.height for pg in doc.pages)
+        assert round(doc.pages[0].width / 72 * 25.4) == 297
+
+
+def test_las_pruebas_llenan_la_izquierda_luego_la_derecha_y_luego_otra_pagina(j14036):
+    base = j14036["pruebas"][0]
+    j14036["pruebas"] = [_prueba(base, f"Prueba {i:02d}", f"10:{i:02d}", f"10:{i:02d}") for i in range(30)]
+    pdf = generar_pdf(contenido_aviso(j14036, SPRINT))
+    columnas = _por_columna(pdf, _dorsales_sprint(j14036))
+    assert [(n, c) for n, c, *_ in columnas][:3] == [(1, 0), (1, 1), (2, 0)]
+    # la columna derecha empieza a la misma altura que la izquierda de su página
+    assert abs(columnas[1][2][0] - columnas[0][2][0]) < 1
+    # el orden de lectura (columna a columna) es el del aviso
+    import io
+    import pdfplumber
+    leidas = []
+    with pdfplumber.open(io.BytesIO(pdf)) as doc:
+        for pagina in doc.pages:
+            mitad = pagina.width / 2
+            for dentro in (lambda x: x < mitad, lambda x: x >= mitad):
+                palabras = [w for w in pagina.extract_words() if dentro(w["x0"])]
+                leidas += [palabras[i + 1]["text"] for i, w in enumerate(palabras)
+                           if w["text"] == "Prueba" and i + 1 < len(palabras)]
+    assert leidas == [f"{i:02d}" for i in range(30)]
+
+
+def test_textos_largos_no_invaden_la_otra_columna(j14036):
+    import io
+    import pdfplumber
+    base = j14036["pruebas"][0]
+    largo = "Descripcion-muy-larga " * 10
+    j14036["pruebas"] = [_prueba(base, largo, "10:00", "10:00")]
+    j14036["pruebas"][0]["grupos"][0]["nombre"] = "Grupo-larguisimo " * 10
+    with pdfplumber.open(io.BytesIO(generar_pdf(contenido_aviso(j14036, SPRINT)))) as doc:
+        pagina = doc.pages[0]
+        # por debajo del título de la jornada y por encima del pie, que va centrado
+        palabras = [w for w in pagina.extract_words() if 60 < w["top"] < pagina.height - 45]
+        assert any(w["text"].startswith("Descripcion") for w in palabras)
+        assert all(w["x1"] <= pagina.width / 2 for w in palabras)  # todo en la columna izquierda
+
+
+def test_un_nombre_largo_cabe_entero_con_letra_mas_pequena(j14036):
+    nombre = "Lozogabupe Vesodu De Pinado Batozás Del Geló"
+    j14036["pruebas"][0]["grupos"][0]["atletas"][0].update(nombre=nombre, club="A.D. Sprint")
+    assert latin1(nombre).encode("latin-1") in generar_pdf(contenido_aviso(j14036, SPRINT))
+
+
+def test_grupo_y_nota_en_una_linea(j14036):
+    j14036["pruebas"][0]["hora"] = "16:05"
+    j14036["pruebas"][0]["grupos"][0]["hora"] = "16:25"
+    pdf = _unido(generar_pdf(contenido_aviso(j14036, SPRINT)))
+    assert b"(Grupo A - 16:25 - Inicio prueba general: 16:05)" in pdf
 
 
 # --- 4.1 resumen --------------------------------------------------------------------------------
