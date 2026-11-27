@@ -28,7 +28,7 @@ Al publicar una jornada, el sistema MUST enviar el aviso únicamente a los clube
 - **THEN** ese club no recibe ningún correo
 
 ### Requirement: Contenido del PDF
-El PDF de un club MUST incluir solo las pruebas en las que participan atletas de ese club, ordenadas por la fecha y la hora del grupo del club, como en la web. Para cada prueba MUST destacar la hora del grupo del club (o la de la prueba si el grupo no tiene) y mostrar la descripción, el grupo y los atletas del club con nombre, dorsal, categoría, calle u orden y MI, ordenados por calle u orden como en la web. MUST indicar «Inicio prueba general: X» si la prueba empieza a otra hora. Cada prueba MUST separarse visiblemente de la anterior. MUST NOT incluir resultados, puestos, licencias, nacimiento ni atletas de otros clubes.
+El PDF de un club MUST incluir solo las pruebas en las que participan atletas de ese club, ordenadas por la fecha y la hora del grupo del club, como en la web. Para cada prueba MUST destacar la hora del grupo del club (o la de la prueba si el grupo no tiene) y mostrar la descripción, el grupo y los atletas del club con nombre, dorsal, categoría, calle u orden y MI, ordenados por calle u orden como en la web. MUST indicar «Inicio prueba general: X» si la prueba empieza a otra hora. Cada prueba MUST separarse visiblemente de la anterior de su misma columna. MUST NOT incluir resultados, puestos, licencias, nacimiento ni atletas de otros clubes.
 
 #### Scenario: Pruebas ordenadas por hora
 - **WHEN** un club tiene atletas en una prueba a las 10:15 y en otra a las 09:30
@@ -72,7 +72,7 @@ El PDF de un club MUST incluir solo las pruebas en las que participan atletas de
 
 #### Scenario: Separación entre pruebas
 - **WHEN** el PDF de un club lleva varias pruebas
-- **THEN** entre cada prueba y la siguiente hay una línea horizontal, que no aparece antes de la primera prueba de cada página, y ninguna prueba se parte entre dos páginas
+- **THEN** entre cada prueba y la siguiente de la misma columna hay una línea horizontal, que no aparece antes de la primera prueba de cada columna
 
 #### Scenario: Datos que no se incluyen
 - **WHEN** se genera el PDF de un club en una jornada con licencias, fechas de nacimiento y resultados disponibles
@@ -407,3 +407,26 @@ El sistema MUST permitir elegir en cada ejecución que los correos vayan a la cu
 #### Scenario: Lanzamiento desde el móvil
 - **WHEN** se lanza una jornada desde el móvil eligiendo «pruebas» en «Avisos»
 - **THEN** se publica y los avisos van a la cuenta de pruebas; la opción por defecto sigue siendo producción
+
+### Requirement: Formato del PDF
+El PDF del aviso MUST ser A4 apaisado con las pruebas en dos columnas. Las pruebas MUST seguir el orden del aviso llenando primero la columna izquierda, después la derecha y después la página siguiente. Una prueba MUST NOT partirse entre dos columnas ni entre dos páginas. El título de la jornada y el aviso general de horarios MUST ir a todo el ancho, encima de las columnas. Cada tabla de atletas MUST caber en su columna.
+
+#### Scenario: Hoja apaisada
+- **WHEN** se genera el PDF del aviso de un club
+- **THEN** sus páginas son A4 apaisadas
+
+#### Scenario: Orden de lectura por columnas
+- **WHEN** las pruebas de un club no caben en la columna izquierda de la primera página
+- **THEN** la siguiente prueba en orden empieza arriba de la columna derecha de esa página y, cuando esta se llena, la siguiente empieza arriba de la columna izquierda de la página siguiente
+
+#### Scenario: Ninguna prueba partida
+- **WHEN** una prueba no cabe entera en lo que queda de su columna
+- **THEN** empieza en la siguiente columna o en la página siguiente, y todos sus atletas aparecen en la misma columna que su título
+
+#### Scenario: Título a todo el ancho
+- **WHEN** se genera el PDF de un club en una jornada cuyos horarios no se han podido leer
+- **THEN** la primera página muestra arriba, a todo el ancho, el título de la jornada y el mensaje de error de horarios entero, y las dos columnas de pruebas empiezan debajo
+
+#### Scenario: Jornada como la 14038
+- **WHEN** se genera el PDF de un club con 14 pruebas, casi todas de un atleta, y horarios en todos sus grupos
+- **THEN** el PDF ocupa 2 páginas
