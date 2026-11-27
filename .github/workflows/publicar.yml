@@ -20,14 +20,15 @@ on:
         type: string
         required: false
         default: ""
-      simular_avisos:
-        description: "Simular avisos (publica y muestra a quién se avisaría, sin enviar)"
-        type: boolean
-        default: false
-      sin_avisos:
-        description: "Sin avisos (publica sin enviar ningún correo)"
-        type: boolean
-        default: false
+      avisos:
+        description: "Avisos: produccion (a los clubes), pruebas (solo a la cuenta de pruebas), simular (sin enviar) o ninguno"
+        type: choice
+        options:
+          - produccion
+          - pruebas
+          - simular
+          - ninguno
+        default: produccion
 
 # Solo lo que necesita `comprobar` para listar las ejecuciones en curso.
 permissions:
@@ -41,8 +42,7 @@ jobs:
       - name: Validar entradas y rechazar lanzamientos simultáneos
         env:
           ID: ${{ inputs.id }}
-          SIMULAR: ${{ inputs.simular_avisos }}
-          SIN_AVISOS: ${{ inputs.sin_avisos }}
+          AVISOS: ${{ inputs.avisos }}
           REF: ${{ github.ref }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
@@ -60,10 +60,10 @@ jobs:
             echo "::error::El id debe contener solo dígitos."
             exit 1
           fi
-          if [ "$SIMULAR" = "true" ] && [ "$SIN_AVISOS" = "true" ]; then
-            echo "::error::«Simular avisos» y «Sin avisos» son excluyentes."
-            exit 1
-          fi
+          case "$AVISOS" in
+            produccion|pruebas|simular|ninguno) ;;
+            *) echo "::error::Opción de avisos no válida: «$AVISOS»."; exit 1 ;;
+          esac
           # Otra ejecución de este workflow que no haya terminado (en curso o en cola) impide lanzar esta.
           otras=0
           for estado in in_progress queued waiting pending requested; do
@@ -98,15 +98,14 @@ jobs:
       - name: Actualizar, extraer y publicar
         env:
           ID: ${{ inputs.id }}
-          SIMULAR: ${{ inputs.simular_avisos }}
-          SIN_AVISOS: ${{ inputs.sin_avisos }}
+          AVISOS: ${{ inputs.avisos }}
         run: |
           $ErrorActionPreference = 'Continue'
           # Defensa en profundidad: `comprobar` ya validó, pero el id se vuelve a comprobar antes de usarlo.
           if ($env:ID -notmatch '\A[0-9]+\z') { Write-Error 'El id debe contener solo dígitos.'; exit 1 }
-          if ($env:SIMULAR -eq 'true' -and $env:SIN_AVISOS -eq 'true') { Write-Error 'Opciones de avisos excluyentes.'; exit 1 }
+          $opciones = @{ produccion = $null; pruebas = 'AvisosAPruebas'; simular = 'SimularAvisos'; ninguno = 'SinAvisos' }
+          if (-not $opciones.ContainsKey("$env:AVISOS")) { Write-Error 'Opción de avisos no válida.'; exit 1 }
           $extra = @{}
-          if ($env:SIMULAR -eq 'true') { $extra.SimularAvisos = $true }
-          if ($env:SIN_AVISOS -eq 'true') { $extra.SinAvisos = $true }
+          if ($opciones[$env:AVISOS]) { $extra[$opciones[$env:AVISOS]] = $true }
           & .\scripts\publicador.ps1 -Id $env:ID @extra
           exit $LASTEXITCODE

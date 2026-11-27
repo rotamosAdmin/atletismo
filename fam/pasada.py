@@ -3,7 +3,8 @@ vez y avisar. Las decisiones están en ``automatico.py``; leer, escribir, public
 las mismas operaciones del lanzamiento con URL (se reciben en ``Operaciones``).
 
 El estado de las pasadas (``.automatico/estado.json``, ignorado por git) guarda de cada jornada su última
-lectura, su fecha y estado leídos y las retenciones seguidas, y los fallos comunicados al servicio técnico.
+lectura, su fecha y estado leídos y las retenciones seguidas, y los fallos comunicados al servicio técnico
+(los comunicados en modo pruebas, aparte en ``fallos_pruebas``).
 Las lecturas solo se anotan tras publicar bien (o sin cambios), para que un push fallido se reintente.
 """
 
@@ -20,6 +21,11 @@ from .salida import datos_publicos, escribir_especial, estado_jornada, horarios_
 RUTA_ESTADO = Path(".automatico") / "estado.json"
 CAUSAS_EXTERNAS = {"actualizacion"}  # las comunica scripts/publicador.ps1 con --informar-fallo
 INMEDIATOS = ("actualizacion", "publicacion", "portada_no_reconocida")
+CLAVE_FALLOS_PRUEBAS = "fallos_pruebas"  # los comunicados a la cuenta de pruebas no cuentan como comunicados
+
+
+def _clave_fallos(pruebas):
+    return CLAVE_FALLOS_PRUEBAS if pruebas else "fallos"
 
 
 @dataclass
@@ -27,7 +33,7 @@ class Operaciones:
     leer: Callable            # (url, dir_web, club, obtener) -> jornada
     escribir: Callable        # (jornada, dir_web, club) -> datos públicos o None
     publicar: Callable        # (raiz, mensaje, fecha) -> código de salida
-    avisar_jornada: Callable  # (jornada, raiz, simular, sin_avisos)
+    avisar_jornada: Callable  # (jornada, raiz, simular, sin_avisos, pruebas)
     avisar: Callable = print
 
 
@@ -42,8 +48,10 @@ def cargar_estado(raiz):
     if not isinstance(datos, dict):
         datos = {}
     jornadas = datos.get("jornadas") if isinstance(datos.get("jornadas"), dict) else {}
-    fallos = datos.get("fallos") if isinstance(datos.get("fallos"), dict) else {}
-    return {"jornadas": {k: v for k, v in jornadas.items() if isinstance(v, dict)}, "fallos": fallos}
+    estado = {"jornadas": {k: v for k, v in jornadas.items() if isinstance(v, dict)}}
+    for clave in ("fallos", CLAVE_FALLOS_PRUEBAS):
+        estado[clave] = datos.get(clave) if isinstance(datos.get(clave), dict) else {}
+    return estado
 
 
 def guardar_estado(raiz, estado):
@@ -81,20 +89,21 @@ def _guardado(dir_web, id_jornada):
 
 # --- fallos -------------------------------------------------------------------------------------------
 
-def _comunicar_fallos(raiz, estado, ocurridos, resueltos, simular, enviar, avisar):
-    estado["fallos"], a_comunicar = a.registrar_fallos(estado["fallos"], ocurridos, resueltos, INMEDIATOS)
+def _comunicar_fallos(raiz, estado, ocurridos, resueltos, simular, enviar, avisar, pruebas=False):
+    k = _clave_fallos(pruebas)
+    estado[k], a_comunicar = a.registrar_fallos(estado[k], ocurridos, resueltos, INMEDIATOS)
     for clave, detalle in a_comunicar:
-        avisos.avisar_fallo(raiz, clave, detalle, simular=simular, enviar=enviar, avisar=avisar)
+        avisos.avisar_fallo(raiz, clave, detalle, simular=simular, enviar=enviar, avisar=avisar, pruebas=pruebas)
     for clave in ocurridos:
-        if clave not in dict(a_comunicar) and estado["fallos"][clave]["comunicado"]:
+        if clave not in dict(a_comunicar) and estado[k][clave]["comunicado"]:
             print(f"Aviso técnico: el fallo {clave!r} ya se ha comunicado; no se repite mientras persista.")
 
 
-def informar_fallo(raiz, causa, detalle, simular=False, enviar=None, avisar=print):
+def informar_fallo(raiz, causa, detalle, simular=False, enviar=None, avisar=print, pruebas=False):
     """``--informar-fallo``: un fallo ajeno a la pasada (p. ej. no se ha podido actualizar el clon)."""
     estado = cargar_estado(raiz)
     print(f"Fallo del modo automático: {causa}" + (f": {detalle}" if detalle else ""))
-    _comunicar_fallos(raiz, estado, {causa: detalle}, set(), simular, enviar, avisar)
+    _comunicar_fallos(raiz, estado, {causa: detalle}, set(), simular, enviar, avisar, pruebas)
     if not simular:
         guardar_estado(raiz, estado)
     return 0
@@ -103,12 +112,13 @@ def informar_fallo(raiz, causa, detalle, simular=False, enviar=None, avisar=prin
 # --- la pasada ----------------------------------------------------------------------------------------
 
 def ejecutar(raiz, club, obtener, ahora, operaciones, programado=False, publicar=False, simular=False,
-             sin_avisos=False, enviar=None):
+             sin_avisos=False, enviar=None, pruebas=False):
     """Una pasada. Devuelve 0 si ha ido bien (aunque alguna jornada no se haya podido leer) y 1 si no se ha
     podido leer la portada o publicar.
 
     Sin ``publicar`` no hay commit ni se toca el estado de las pasadas, y los avisos técnicos solo se
-    muestran; con ``simular`` ningún aviso se envía.
+    muestran; con ``simular`` ningún aviso se envía. Con ``pruebas`` todos los avisos van a la cuenta de
+    pruebas, también sin ``publicar``.
     """
     op, avisar = operaciones, operaciones.avisar
     raiz, dir_web = Path(raiz), Path(raiz) / "web"
@@ -120,13 +130,13 @@ def ejecutar(raiz, club, obtener, ahora, operaciones, programado=False, publicar
 
     estado = cargar_estado(raiz)
     previas = estado["jornadas"]
-    simular_tecnico = simular or sin_avisos or not publicar
+    simular_tecnico = simular or sin_avisos or not (publicar or pruebas)
     ocurridos, resueltos = {}, set(CAUSAS_EXTERNAS)  # si la pasada corre, el clon se ha actualizado bien
 
     def terminar(codigo, jornadas=None):
         if jornadas is not None:
             estado["jornadas"] = jornadas
-        _comunicar_fallos(raiz, estado, ocurridos, resueltos, simular_tecnico, enviar, avisar)
+        _comunicar_fallos(raiz, estado, ocurridos, resueltos, simular_tecnico, enviar, avisar, pruebas)
         if publicar:
             guardar_estado(raiz, estado)
         return codigo
@@ -147,7 +157,7 @@ def ejecutar(raiz, club, obtener, ahora, operaciones, programado=False, publicar
         return terminar(1)
     resueltos |= {"portada", "portada_no_reconocida"}
     en_lista = {j["id"] for j in lista}
-    resueltos |= {k for k in estado["fallos"] if k.startswith("jornada:") and k[len("jornada:"):] not in en_lista}
+    resueltos |= {k for k in estado[_clave_fallos(pruebas)] if k.startswith("jornada:") and k[len("jornada:"):] not in en_lista}
     print(f"Portada: {len(lista)} jornadas en «{a.TITULO_SECCION}»"
           + (f" y {len(especiales)} con formato especial." if especiales else "."))
 
@@ -272,12 +282,12 @@ def ejecutar(raiz, club, obtener, ahora, operaciones, programado=False, publicar
     resueltos.add("publicacion")
 
     # 6. Avisos, solo tras publicar bien (o sin cambios).
-    if publicar or simular:
+    if publicar or simular or pruebas:
         for jornada in para_publicar:
-            op.avisar_jornada(jornada, raiz, simular=simular, sin_avisos=sin_avisos)
+            op.avisar_jornada(jornada, raiz, simular=simular, sin_avisos=sin_avisos, pruebas=pruebas)
         if not sin_avisos:
             for e in especiales_publicar:
-                avisos.avisar_especial(e, raiz, simular=simular, enviar=enviar, avisar=avisar)
+                avisos.avisar_especial(e, raiz, simular=simular, enviar=enviar, avisar=avisar, pruebas=pruebas)
 
     _resumen(leidas, [j["id"] for j in escritas], retenidas, aplazadas, ocurridos)
     jornadas = {i: v for i, v in {**previas, **nuevas}.items() if i in en_lista}

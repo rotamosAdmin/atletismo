@@ -91,6 +91,21 @@ def test_publicar_llama_al_script_del_publicador():
     assert (PUBLICAR.parent.parent.parent / "scripts" / "publicador.ps1").exists()
 
 
+def test_avisos_se_eligen_en_un_desplegable_con_produccion_por_defecto():
+    texto = PUBLICAR.read_text(encoding="utf-8")
+    entrada = re.search(r"^      avisos:\n((?:        .*\n)+)", texto, re.M)
+    assert entrada, "falta la entrada «avisos»"
+    bloque = entrada.group(1)
+    assert re.search(r"type: choice", bloque) and re.search(r"default: produccion\b", bloque)
+    assert re.findall(r"^          - (\w+)$", bloque, re.M) == ["produccion", "pruebas", "simular", "ninguno"]
+    assert "simular_avisos" not in texto and "sin_avisos" not in texto
+    # cada opción (salvo producción) llega al script como su parámetro
+    runs = "\n".join(bloques_run(bloque_job(texto, "publicar")))
+    for opcion, parametro in (("pruebas", "AvisosAPruebas"), ("simular", "SimularAvisos"), ("ninguno", "SinAvisos")):
+        assert re.search(rf"{opcion} = '{parametro}'", runs)
+        assert f"[switch]${parametro}" in (PUBLICAR.parent.parent.parent / "scripts" / "publicador.ps1").read_text(encoding="utf-8")
+
+
 # Comprobación de los propios verificadores: deben detectar lo que vigilan.
 
 def test_detecta_entrada_interpolada_en_run():

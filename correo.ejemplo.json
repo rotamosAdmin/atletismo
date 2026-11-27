@@ -6,5 +6,8 @@
   "remitente": "Avisos de jornada <avisos.cuenta.dedicada@gmail.com>",
   "soporte": [
     "servicio-tecnico@ejemplo.es"
+  ],
+  "pruebas": [
+    "cuenta-de-pruebas@ejemplo.es"
   ]
 }

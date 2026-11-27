@@ -21,6 +21,8 @@ from .texto import normalizar_club
 
 ESTADO_AVISABLE = "Lista de salida"
 RUTA_REGISTRO = Path(".avisos") / "enviados.json"
+RUTA_REGISTRO_PRUEBAS = Path(".avisos") / "enviados-pruebas.json"  # los avisos enviados a la cuenta de pruebas
+DESTINO_PRUEBAS = "cuenta de pruebas"
 
 
 class AvisosNoValidos(ValueError):
@@ -296,6 +298,26 @@ def leer_registro(ruta):
     return datos if isinstance(datos, dict) else {}
 
 
+def ruta_registro(raiz, pruebas=False):
+    """Registro de envíos: el real o, con ``pruebas``, el de la cuenta de pruebas (nunca se mezclan)."""
+    return Path(raiz) / (RUTA_REGISTRO_PRUEBAS if pruebas else RUTA_REGISTRO)
+
+
+def cargar_config(raiz, pruebas=False):
+    """correo.json; con ``pruebas`` exige la cuenta de pruebas (sin ella no se envía nada)."""
+    config = correo.cargar_config(Path(raiz) / "correo.json")
+    if pruebas and not correo.destinos_pruebas(config):
+        raise correo.CorreoNoConfigurado("falta «pruebas» (direcciones de la cuenta de pruebas) en correo.json")
+    return config
+
+
+def enviar_mensaje(config, mensaje, enviar=None, pruebas=False, etiqueta=""):
+    """Envía el mensaje; con ``pruebas``, desviado a la cuenta de pruebas (ver ``correo.a_pruebas``)."""
+    if pruebas:
+        mensaje = correo.a_pruebas(config, mensaje, etiqueta)
+    (enviar or correo.enviar)(config, mensaje)
+
+
 def escribir_registro(ruta, registro):
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -416,8 +438,10 @@ def nombre_pdf(id_jornada, suscripcion):
 # --- 5.1 orquestación ---------------------------------------------------------------------------
 
 def avisar_clubes(jornada, raiz, simular=False, enviar=None, generar_pdf=None,
-                  mostrar=print, avisar=print):
+                  mostrar=print, avisar=print, pruebas=False):
     """Envía el aviso a cada club suscrito con atletas. Devuelve {enviados, omitidos, fallidos}.
+
+    Con ``pruebas`` cada aviso va a la cuenta de pruebas y se anota en el registro de pruebas.
 
     Nunca lanza por un fallo de correo: se informa y se sigue con el siguiente club.
     ``enviar(config, mensaje)`` y ``generar_pdf(contenido)`` se pueden sustituir (tests).
@@ -443,15 +467,16 @@ def avisar_clubes(jornada, raiz, simular=False, enviar=None, generar_pdf=None,
                       if parecidos else "")
         avisar(f"AVISO: el club suscrito {s.nombres[0]!r} no tiene atletas en la jornada.{sugerencia}")
 
-    ruta_registro = raiz / RUTA_REGISTRO
-    registro = leer_registro(ruta_registro)
+    ruta = ruta_registro(raiz, pruebas)
+    registro = leer_registro(ruta)
     config = None
     sin_config = False
     for s in con_atletas:
         contenido = contenido_aviso(jornada, s)
         huella = resumen(contenido)
         clave = _clave_registro(jornada["id"], s)
-        destinos = ", ".join(s.emails + [f"{d} (copia oculta)" for d in s.cco])
+        destinos = (DESTINO_PRUEBAS if pruebas
+                    else ", ".join(s.emails + [f"{d} (copia oculta)" for d in s.cco]))
         if registro.get(clave) == huella:
             resultado["omitidos"].append(s.nombres[0])
             mostrar(f"Avisos: {s.nombres[0]}: ya enviado, sin cambios.")
@@ -468,7 +493,7 @@ def avisar_clubes(jornada, raiz, simular=False, enviar=None, generar_pdf=None,
             continue
         try:
             if config is None:
-                config = correo.cargar_config(raiz / "correo.json")
+                config = cargar_config(raiz, pruebas)
         except correo.CorreoNoConfigurado as e:
             sin_config = True
             resultado["fallidos"].append(s.nombres[0])
@@ -479,18 +504,19 @@ def avisar_clubes(jornada, raiz, simular=False, enviar=None, generar_pdf=None,
             mensaje = correo.construir_mensaje(
                 config, s.emails, asunto(contenido), cuerpo_texto(contenido),
                 pdf, nombre_pdf(jornada["id"], s), cuerpo_html(contenido), ocultos=s.cco)
-            (enviar or correo.enviar)(config, mensaje)
+            enviar_mensaje(config, mensaje, enviar, pruebas, s.nombres[0])
         except Exception as e:  # un club fallido no detiene a los demás
             resultado["fallidos"].append(s.nombres[0])
             avisar(f"AVISO: no se ha podido enviar el aviso a {s.nombres[0]}: "
                    f"{type(e).__name__}: {correo.sin_secretos(e, config)}")
             continue
         registro[clave] = huella
-        escribir_registro(ruta_registro, registro)
+        escribir_registro(ruta, registro)
         resultado["enviados"].append(s.nombres[0])
         mostrar(f"Avisos: enviado a {s.nombres[0]} -> {destinos}.")
 
-    mostrar(f"Avisos: {len(resultado['enviados'])} {'simulados' if simular else 'enviados'}, "
+    modo = "simulados" if simular else "enviados a la cuenta de pruebas" if pruebas else "enviados"
+    mostrar(f"Avisos: {len(resultado['enviados'])} {modo}, "
             f"{len(resultado['omitidos'])} omitidos, {len(resultado['fallidos'])} fallidos.")
     return resultado
 
@@ -521,7 +547,7 @@ def cuerpo_especial(evento):
     ])
 
 
-def avisar_especial(evento, raiz, simular=False, enviar=None, mostrar=print, avisar=print):
+def avisar_especial(evento, raiz, simular=False, enviar=None, mostrar=print, avisar=print, pruebas=False):
     """Avisa a todos los clubes suscritos (no se sabe cuáles participan) de un evento con formato especial.
 
     Una sola vez por evento y club (registro ``<id>|<club>|especial``). Devuelve {enviados, omitidos,
@@ -534,15 +560,16 @@ def avisar_especial(evento, raiz, simular=False, enviar=None, mostrar=print, avi
     except AvisosNoValidos as e:
         avisar(f"AVISO: no se envían avisos: {e}")
         return resultado
-    ruta_registro = raiz / RUTA_REGISTRO
-    registro = leer_registro(ruta_registro)
+    ruta = ruta_registro(raiz, pruebas)
+    registro = leer_registro(ruta)
     config, sin_config = None, False
     for s in suscripciones:
         clave = f"{_clave_registro(evento['id'], s)}|especial"
         if clave in registro:
             resultado["omitidos"].append(s.nombres[0])
             continue
-        destinos = ", ".join(s.emails + [f"{d} (copia oculta)" for d in s.cco])
+        destinos = (DESTINO_PRUEBAS if pruebas
+                    else ", ".join(s.emails + [f"{d} (copia oculta)" for d in s.cco]))
         if simular:
             resultado["enviados"].append(s.nombres[0])
             mostrar(f"Avisos (simulación): se enviaría el evento especial {evento['id']} a {s.nombres[0]} "
@@ -553,10 +580,10 @@ def avisar_especial(evento, raiz, simular=False, enviar=None, mostrar=print, avi
             continue
         try:
             if config is None:
-                config = correo.cargar_config(raiz / "correo.json")
+                config = cargar_config(raiz, pruebas)
             mensaje = correo.construir_mensaje_texto(config, s.emails, asunto_especial(evento),
                                                      cuerpo_especial(evento), ocultos=s.cco)
-            (enviar or correo.enviar)(config, mensaje)
+            enviar_mensaje(config, mensaje, enviar, pruebas, s.nombres[0])
         except correo.CorreoNoConfigurado as e:
             sin_config = True
             resultado["fallidos"].append(s.nombres[0])
@@ -568,7 +595,7 @@ def avisar_especial(evento, raiz, simular=False, enviar=None, mostrar=print, avi
                    f"{s.nombres[0]}: {type(e).__name__}: {correo.sin_secretos(e, config)}")
             continue
         registro[clave] = evento["fecha"]
-        escribir_registro(ruta_registro, registro)
+        escribir_registro(ruta, registro)
         resultado["enviados"].append(s.nombres[0])
         mostrar(f"Avisos: evento especial {evento['id']} enviado a {s.nombres[0]} -> {destinos}.")
     if resultado["enviados"] or resultado["fallidos"]:
@@ -617,7 +644,7 @@ def cuerpo_soporte(jornada):
 
 
 def avisar_soporte(jornada, raiz, simular=False, motivo_sin_envio="simulación", enviar=None,
-                   mostrar=print, avisar=print):
+                   mostrar=print, avisar=print, pruebas=False):
     """Avisa al servicio técnico de que no se han podido leer los horarios de la FAM.
 
     Devuelve ``None`` (no hay error), ``"enviado"``, ``"omitido"`` (ya avisado de ese mismo error),
@@ -630,13 +657,13 @@ def avisar_soporte(jornada, raiz, simular=False, motivo_sin_envio="simulación",
     raiz = Path(raiz)
     huella = huella_error_horarios(horarios)
     clave = f"{jornada['id']}|soporte"
-    ruta_registro = raiz / RUTA_REGISTRO
-    registro = leer_registro(ruta_registro)
+    ruta = ruta_registro(raiz, pruebas)
+    registro = leer_registro(ruta)
     if registro.get(clave) == huella:
         mostrar("Aviso técnico: ya enviado para este error, sin cambios.")
         return "omitido"
     try:
-        config = correo.cargar_config(raiz / "correo.json")
+        config = cargar_config(raiz, pruebas)
         destinos = correo.destinos_soporte(config)
         if not destinos:
             raise correo.CorreoNoConfigurado("falta «soporte» (direcciones del servicio técnico) en correo.json")
@@ -649,14 +676,14 @@ def avisar_soporte(jornada, raiz, simular=False, motivo_sin_envio="simulación",
         return "simulado"
     try:
         mensaje = correo.construir_mensaje_texto(config, destinos, asunto_soporte(jornada), cuerpo_soporte(jornada))
-        (enviar or correo.enviar)(config, mensaje)
+        enviar_mensaje(config, mensaje, enviar, pruebas, "servicio técnico")
     except Exception as e:  # el fallo del aviso técnico no detiene nada
         avisar(f"AVISO: no se ha podido avisar al servicio técnico: "
                f"{type(e).__name__}: {correo.sin_secretos(e, config)}")
         return "fallido"
     registro[clave] = huella
-    escribir_registro(ruta_registro, registro)
-    mostrar(f"Aviso técnico: enviado ({_direcciones(destinos)}).")
+    escribir_registro(ruta, registro)
+    mostrar(f"Aviso técnico: enviado ({DESTINO_PRUEBAS if pruebas else _direcciones(destinos)}).")
     return "enviado"
 
 
@@ -696,7 +723,7 @@ def cuerpo_fallo(clave, detalle, config=None):
     ])
 
 
-def avisar_fallo(raiz, clave, detalle, simular=False, enviar=None, mostrar=print, avisar=print):
+def avisar_fallo(raiz, clave, detalle, simular=False, enviar=None, mostrar=print, avisar=print, pruebas=False):
     """Avisa al servicio técnico de un fallo del modo automático.
 
     Devuelve ``"enviado"``, ``"simulado"`` o ``"fallido"`` (sin «soporte» o sin poder enviar: solo queda en
@@ -704,7 +731,7 @@ def avisar_fallo(raiz, clave, detalle, simular=False, enviar=None, mostrar=print
     """
     config = None
     try:
-        config = correo.cargar_config(Path(raiz) / "correo.json")
+        config = cargar_config(raiz, pruebas)
         destinos = correo.destinos_soporte(config)
         if not destinos:
             raise correo.CorreoNoConfigurado("falta «soporte» (direcciones del servicio técnico) en correo.json")
@@ -718,10 +745,11 @@ def avisar_fallo(raiz, clave, detalle, simular=False, enviar=None, mostrar=print
     try:
         mensaje = correo.construir_mensaje_texto(config, destinos, asunto_fallo(clave),
                                                  cuerpo_fallo(clave, detalle, config))
-        (enviar or correo.enviar)(config, mensaje)
+        enviar_mensaje(config, mensaje, enviar, pruebas, "servicio técnico")
     except Exception as e:
         avisar(f"AVISO: no se ha podido avisar al servicio técnico del fallo {clave!r}: "
                f"{type(e).__name__}: {correo.sin_secretos(e, config)}")
         return "fallido"
-    mostrar(f"Aviso técnico: enviado el fallo {clave!r} ({_direcciones(destinos)}).")
+    mostrar(f"Aviso técnico: enviado el fallo {clave!r} "
+            f"({DESTINO_PRUEBAS if pruebas else _direcciones(destinos)}).")
     return "enviado"

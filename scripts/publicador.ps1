@@ -2,7 +2,8 @@
 # (modo automatico) y el workflow "Publicar jornada" (lanzamiento desde el movil).
 #
 #   Tarea programada:  powershell -ExecutionPolicy Bypass -NoProfile -File C:\publicador\scripts\publicador.ps1 -Programado
-#   Workflow:          ... publicador.ps1 -Id 14041 [-SimularAvisos | -SinAvisos]
+#   Workflow:          ... publicador.ps1 -Id 14041 [-SimularAvisos | -SinAvisos | -AvisosAPruebas]
+#   -AvisosAPruebas (tambien con -Programado): cada aviso va solo a la cuenta de pruebas de correo.json.
 #
 # Bajo el mutex con nombre Global\fam-publicador (Windows lo libera si el proceso muere):
 #   1. actualiza el clon a origin/main (fetch, checkout --force, reset --hard, clean -fd sin -x: conserva
@@ -22,6 +23,7 @@ param(
     [string]$Id = "",
     [switch]$SimularAvisos,
     [switch]$SinAvisos,
+    [switch]$AvisosAPruebas,
     [string]$Raiz = "",
     [string]$Python = "",
     [string]$Mutex = "Global\fam-publicador",
@@ -55,12 +57,14 @@ function Ejecutar {
     return $LASTEXITCODE
 }
 
-if (-not $Programado) {
-    if ($Id -notmatch '\A[0-9]+\z') { Write-Error 'El id debe contener solo digitos.'; exit 1 }
-    if ($SimularAvisos -and $SinAvisos) { Write-Error 'Opciones de avisos excluyentes.'; exit 1 }
+if (-not $Programado -and $Id -notmatch '\A[0-9]+\z') { Write-Error 'El id debe contener solo digitos.'; exit 1 }
+if (@($SimularAvisos, $SinAvisos, $AvisosAPruebas | Where-Object { $_ }).Count -gt 1) {
+    Write-Error 'Opciones de avisos excluyentes.'; exit 1
 }
 
-Escribir ("==== {0:yyyy-MM-dd HH:mm:ss} {1} (PID {2})" -f (Get-Date), $(if ($Programado) { 'pasada programada' } else { "lanzamiento manual de $Id" }), $PID)
+$titulo = if ($Programado) { 'pasada programada' } else { "lanzamiento manual de $Id" }
+if ($AvisosAPruebas) { $titulo += ', avisos a la cuenta de pruebas' }
+Escribir ("==== {0:yyyy-MM-dd HH:mm:ss} {1} (PID {2})" -f (Get-Date), $titulo, $PID)
 
 # --- una sola publicacion a la vez ----------------------------------------------------------------------
 $cerrojo = New-Object System.Threading.Mutex($false, $Mutex)
@@ -96,6 +100,7 @@ try {
             $detalle = "git $($paso -join ' ') ha terminado con el codigo $codigo"
             Escribir "ERROR: no se ha podido actualizar el clon: $detalle"
             $avisar = @('-m', 'fam', '--informar-fallo', 'actualizacion', '--detalle', $detalle)
+            if ($AvisosAPruebas) { $avisar += '--avisos-a-pruebas' }
             $codigoAviso = Ejecutar $Python $avisar
             if ($codigoAviso -ne 0) { Escribir "ERROR: no se ha podido avisar al servicio tecnico (codigo $codigoAviso)." }
             exit 1
@@ -112,8 +117,10 @@ try {
         $codigo = Ejecutar $Python @('-m', 'pip', 'install', '--quiet', '-r', 'requirements.txt', 'git-filter-repo')
         if ($codigo -ne 0) {
             Escribir "ERROR: no se han podido instalar las dependencias (codigo $codigo)."
-            Ejecutar $Python @('-m', 'fam', '--informar-fallo', 'actualizacion', '--detalle',
-                               "pip install ha terminado con el codigo $codigo") | Out-Null
+            $avisar = @('-m', 'fam', '--informar-fallo', 'actualizacion', '--detalle',
+                        "pip install ha terminado con el codigo $codigo")
+            if ($AvisosAPruebas) { $avisar += '--avisos-a-pruebas' }
+            Ejecutar $Python $avisar | Out-Null
             exit 1
         }
         New-Item -ItemType Directory -Force $dirEstado | Out-Null
@@ -129,6 +136,7 @@ try {
         if ($SimularAvisos) { $argumentos += '--simular-avisos' }
         if ($SinAvisos) { $argumentos += '--sin-avisos' }
     }
+    if ($AvisosAPruebas) { $argumentos += '--avisos-a-pruebas' }
     $codigo = Ejecutar $Python $argumentos
     Escribir ("==== fin {0:HH:mm:ss}, codigo {1}" -f (Get-Date), $codigo)
     exit $codigo

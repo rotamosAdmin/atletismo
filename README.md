@@ -59,6 +59,8 @@ Si existe `avisos.json`, después de publicar se envían los avisos por correo a
 - `--simular-avisos`: muestra a qué clubes y direcciones se enviaría, sin enviar nada ni anotar nada.
   Funciona también sin `--publicar`.
 - `--sin-avisos`: publica sin enviar avisos.
+- `--avisos-a-pruebas`: envía cada aviso tal cual, pero solo a la cuenta de pruebas (ver
+  [Avisos a la cuenta de pruebas](#avisos-a-la-cuenta-de-pruebas)). Funciona también sin `--publicar`.
 
 El orden es siempre **publicar primero, avisar después**, y solo si la publicación ha ido bien
 (también cuenta "sin cambios"): si falla `git push`, no se envía nada. Un fallo de correo no cambia el
@@ -376,7 +378,8 @@ Copia `correo.ejemplo.json` a `correo.json` (ignorado por git) y rellénalo:
   "usuario": "avisos.cuenta.dedicada@gmail.com",
   "contrasena": "contraseña-de-aplicación-de-16-letras",
   "remitente": "Avisos de jornada <avisos.cuenta.dedicada@gmail.com>",
-  "soporte": ["servicio-tecnico@ejemplo.es"]
+  "soporte": ["servicio-tecnico@ejemplo.es"],
+  "pruebas": ["cuenta-de-pruebas@ejemplo.es"]
 }
 ```
 
@@ -387,6 +390,8 @@ Copia `correo.ejemplo.json` a `correo.json` (ignorado por git) y rellénalo:
 - `soporte` (opcional): direcciones del servicio técnico, que reciben el aviso si no se pueden leer los
   horarios de la FAM (ver [Aviso al servicio técnico](#aviso-al-servicio-técnico)). Sin él, ese aviso
   no se envía y se informa.
+- `pruebas` (opcional): direcciones de la cuenta de pruebas, que reciben los avisos en lugar de sus
+  destinatarios reales cuando se pide (ver [Avisos a la cuenta de pruebas](#avisos-a-la-cuenta-de-pruebas)).
 - Si falta `correo.json`, se informa y no se envía nada (la publicación no se ve afectada).
 - **Nada de este fichero se muestra jamás**: ni en la salida del comando, ni en los errores (si una
   librería repitiera la contraseña, el usuario o el remitente en un mensaje, se sustituyen por `***`),
@@ -409,7 +414,26 @@ Avisos (simulación): se enviaría a A.D. Sprint -> sprint@ejemplo.es, otro@ejem
 Avisos: 1 simulados, 0 omitidos, 0 fallidos.
 ```
 
-Antes de avisar a un club real, prueba con direcciones propias en `avisos.json`.
+### Avisos a la cuenta de pruebas
+
+Para ver los correos reales sin que lleguen a los clubes, no hace falta tocar `avisos.json`:
+
+```bash
+python -m fam <url> --avisos-a-pruebas              # sin publicar: solo los correos
+python -m fam <url> --publicar --avisos-a-pruebas   # publica y envía a la cuenta de pruebas
+```
+
+- Cada correo (aviso de jornada con su PDF, de evento especial y avisos técnicos) se construye igual que
+  el real y va **solo** a `pruebas` de `correo.json`, sin copia oculta. El asunto empieza por
+  `[PRUEBA · <club> · N direcciones]`: a quién iba y a cuántas direcciones habría llegado.
+- Se anota en `.avisos/enviados-pruebas.json`, nunca en el registro real: después, la publicación en
+  producción envía a los clubes como siempre. Repetir la prueba no reenvía lo que no ha cambiado; para
+  forzarlo, borra ese fichero. Los fallos del automático avisados en pruebas se anotan aparte
+  (`fallos_pruebas` de `.automatico/estado.json`).
+- Si `correo.json` no tiene `pruebas`, **no se envía nada** y se indica: nunca se cae a los destinatarios
+  reales.
+- También existe en `scripts/publicador.ps1` (`-AvisosAPruebas`, también con `-Programado`) y en el móvil
+  (*Avisos* → `pruebas`).
 
 ## Puesta en marcha
 
@@ -453,9 +477,9 @@ en el portátil de casa, que tiene la conexión residencial que la FAM exige. El
    `github.com/oianer/atletismo/actions`).
 2. Escribe el **id** de la jornada (solo dígitos: el `14041` de `…/resultadosDirecto/14041/index.html`).
    El workflow construye la URL.
-3. Casillas opcionales, **excluyentes**: *Simular avisos* (publica y muestra a quién se avisaría, sin
-   enviar nada) o *Sin avisos* (publica sin enviar ningún correo). Sin ninguna, se publica y se envían
-   los avisos que correspondan. El workflow **siempre publica**: no hay simulación pura.
+3. Elige **Avisos**: `produccion` (por defecto: los avisos que correspondan, a los clubes), `pruebas`
+   (solo a la cuenta de pruebas de `correo.json` del portátil), `simular` (muestra a quién se avisaría,
+   sin enviar nada) o `ninguno` (sin correos). El workflow **siempre publica**: no hay simulación pura.
 4. En el registro de la ejecución, el job **comprobar** (en GitHub) valida lo que has escrito y el job
    **publicar** (en el portátil) muestra el mismo resumen que en local (pruebas, atletas, `AVISO:`,
    «Publicar: …», líneas `Avisos:`). GitHub Mobile te avisa al terminar si en
@@ -566,7 +590,7 @@ Una tarea programada del portátil publica sola las jornadas de la sección «Re
 portada de la FAM, sin indicar ningún id:
 
 ```powershell
-python -m fam --descubrir [--programado] [--publicar] [--simular-avisos | --sin-avisos]
+python -m fam --descubrir [--programado] [--publicar] [--simular-avisos | --sin-avisos | --avisos-a-pruebas]
 ```
 
 - **Cuándo**: de jueves a domingo, cada hora de 08:00 a 22:00 (hora de Madrid). Fuera de ese horario una
@@ -612,8 +636,8 @@ mutex `Global\fam-publicador` actualiza el clon a `origin/main`, instala las dep
 `requirements.txt` ha cambiado y ejecuta `python -m fam`. Así una pasada y un lanzamiento desde el móvil
 nunca coinciden: la pasada se omite si hay otra publicación en curso, y el lanzamiento espera hasta 10
 minutos. Si una ejecución muere a medias, Windows libera el mutex. Un cambio del propio script se aplica
-en la ejecución siguiente; por eso, **la primera vez**, actualiza `C:\publicador` a mano antes de lanzar
-desde el móvil:
+en la ejecución siguiente; por eso, **la primera vez** (y cuando el workflow pase al script una opción
+nueva, como `pruebas`), actualiza `C:\publicador` a mano antes de lanzar desde el móvil:
 
 ```powershell
 cd C:\publicador; git fetch origin main; git checkout --force main; git reset --hard origin/main

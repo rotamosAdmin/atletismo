@@ -113,16 +113,18 @@ def escribir_y_resumir(jornada, dir_web, club):
     return publicos
 
 
-def avisar_jornada(jornada, raiz, simular=False, sin_avisos=False):
+def avisar_jornada(jornada, raiz, simular=False, sin_avisos=False, pruebas=False):
     """Avisos de una jornada ya publicada: a los clubes y, si fallan los horarios, al servicio técnico.
 
-    Un fallo de correo no cambia el resultado: la publicación ya está hecha."""
+    Con ``pruebas`` todos van a la cuenta de pruebas. Un fallo de correo no cambia el resultado: la
+    publicación ya está hecha."""
     if not sin_avisos:
-        avisos.avisar_clubes(jornada, raiz, simular=simular, avisar=avisar)
+        avisos.avisar_clubes(jornada, raiz, simular=simular, avisar=avisar, pruebas=pruebas)
     # El fallo de los horarios se comunica al servicio técnico aunque no haya clubes suscritos ni la jornada
     # esté en lista de salida; con --simular-avisos o --sin-avisos solo se muestra que se le habría avisado.
     avisos.avisar_soporte(jornada, raiz, simular=simular or sin_avisos,
-                          motivo_sin_envio="sin avisos" if sin_avisos else "simulación", avisar=avisar)
+                          motivo_sin_envio="sin avisos" if sin_avisos else "simulación", avisar=avisar,
+                          pruebas=pruebas)
 
 
 def main(argv=None):
@@ -148,6 +150,10 @@ def main(argv=None):
                                    "(funciona también sin --publicar)")
     grupo_avisos.add_argument("--sin-avisos", action="store_true",
                               help="con --publicar, publica sin enviar avisos por correo")
+    grupo_avisos.add_argument("--avisos-a-pruebas", action="store_true",
+                              help="envía cada aviso, tal cual, solo a la cuenta de pruebas («pruebas» de "
+                                   "correo.json), con su propio registro de envíos; funciona también sin "
+                                   "--publicar")
     args = ap.parse_args(argv)
     raiz = Path(args.raiz)
 
@@ -157,7 +163,7 @@ def main(argv=None):
         ap.error("--programado solo vale con --descubrir")
     if args.informar_fallo:
         return pasada.informar_fallo(raiz, args.informar_fallo, args.detalle, simular=args.simular_avisos,
-                                     avisar=avisar)
+                                     avisar=avisar, pruebas=args.avisos_a_pruebas)
 
     # La configuración se valida antes de leer la FAM: si no es válida no se hace ni se modifica nada.
     try:
@@ -171,7 +177,7 @@ def main(argv=None):
         return pasada.ejecutar(
             raiz, club, obtener=Descargador(args.pausa), ahora=datetime.now(timezone.utc),
             programado=args.programado, publicar=args.publicar, simular=args.simular_avisos,
-            sin_avisos=args.sin_avisos, operaciones=pasada.Operaciones(
+            sin_avisos=args.sin_avisos, pruebas=args.avisos_a_pruebas, operaciones=pasada.Operaciones(
                 leer=leer_jornada, escribir=escribir_y_resumir, publicar=publicar,
                 avisar_jornada=avisar_jornada, avisar=avisar))
 
@@ -195,8 +201,9 @@ def main(argv=None):
     _salida_actions(mensaje=mensaje, jornada=jornada["id"])
     codigo = publicar(raiz, mensaje, jornada["fecha"]) if args.publicar else 0
     # El aviso va después de publicar y solo si se ha publicado bien (también con "sin cambios").
-    if codigo == 0 and (args.publicar or args.simular_avisos):
-        avisar_jornada(jornada, raiz, simular=args.simular_avisos, sin_avisos=args.sin_avisos)
+    if codigo == 0 and (args.publicar or args.simular_avisos or args.avisos_a_pruebas):
+        avisar_jornada(jornada, raiz, simular=args.simular_avisos, sin_avisos=args.sin_avisos,
+                       pruebas=args.avisos_a_pruebas)
     return codigo
 
 

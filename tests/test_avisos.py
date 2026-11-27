@@ -699,7 +699,7 @@ def test_config_correo(tmp_path):
 def test_correo_ejemplo_es_valido():
     from conftest import FIXTURES
     cfg = correo.cargar_config(FIXTURES.parent.parent / "correo.ejemplo.json")
-    assert set(cfg) == set(correo.CAMPOS) | {"soporte"}
+    assert set(cfg) == set(correo.CAMPOS) | {"soporte", "pruebas"}
 
 
 # --- 4.5 y 5.1 orquestación ---------------------------------------------------------------------

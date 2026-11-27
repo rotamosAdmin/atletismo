@@ -3,7 +3,7 @@
 import json
 import smtplib
 from email.message import EmailMessage
-from email.utils import parseaddr
+from email.utils import getaddresses, parseaddr
 from pathlib import Path
 
 CAMPOS = ("servidor", "puerto", "usuario", "contrasena", "remitente")
@@ -25,11 +25,12 @@ def cargar_config(ruta):
     faltan = [c for c in CAMPOS if not isinstance(datos, dict) or datos.get(c) in (None, "")]
     if faltan:
         raise CorreoNoConfigurado(f"{ruta.name} no tiene los campos: {', '.join(faltan)}.")
-    # «soporte» (direcciones del servicio técnico) es opcional; si está, debe ser una lista de textos.
-    soporte = datos.get("soporte")
-    if soporte is not None and (not isinstance(soporte, list)
-                                or not all(isinstance(d, str) and d.strip() for d in soporte)):
-        raise CorreoNoConfigurado(f"{ruta.name}: «soporte» debe ser una lista de direcciones de correo.")
+    # «soporte» (servicio técnico) y «pruebas» (cuenta de pruebas) son opcionales; si están, listas de textos.
+    for campo in ("soporte", "pruebas"):
+        valor = datos.get(campo)
+        if valor is not None and (not isinstance(valor, list)
+                                  or not all(isinstance(d, str) and d.strip() for d in valor)):
+            raise CorreoNoConfigurado(f"{ruta.name}: «{campo}» debe ser una lista de direcciones de correo.")
     return datos
 
 
@@ -59,6 +60,37 @@ def sin_secretos(texto, config):
 def destinos_soporte(config):
     """Direcciones del servicio técnico (campo opcional «soporte» de correo.json); puede no haber ninguna."""
     return [d.strip() for d in config.get("soporte") or []]
+
+
+def destinos_pruebas(config):
+    """Direcciones de la cuenta de pruebas (campo opcional «pruebas» de correo.json); puede no haber ninguna."""
+    return [d.strip() for d in config.get("pruebas") or []]
+
+
+def _direcciones_de(cabecera):
+    return [d for _, d in getaddresses([cabecera])] if cabecera else []
+
+
+def a_pruebas(config, mensaje, etiqueta):
+    """Desvía un mensaje ya construido a la cuenta de pruebas: el contenido no cambia.
+
+    «Para» pasa a ser la cuenta de pruebas, se quita «Bcc» y el asunto empieza por
+    «[PRUEBA · <etiqueta> · N direcciones]», con N los destinatarios reales (sin contar el remitente que
+    figura en «Para» cuando no hay destinatarios visibles). Lanza ``CorreoNoConfigurado`` sin «pruebas».
+    """
+    destinos = destinos_pruebas(config)
+    if not destinos:
+        raise CorreoNoConfigurado("falta «pruebas» (direcciones de la cuenta de pruebas) en correo.json")
+    remitente = parseaddr(config.get("remitente") or "")[1].casefold()
+    reales = [d for d in _direcciones_de(mensaje["To"]) if d.casefold() != remitente]
+    reales += _direcciones_de(mensaje["Bcc"])
+    n = len(reales)
+    asunto = mensaje["Subject"]
+    for cabecera in ("To", "Bcc", "Subject"):
+        del mensaje[cabecera]
+    mensaje["To"] = ", ".join(destinos)
+    mensaje["Subject"] = f"[PRUEBA · {etiqueta} · {n} {'dirección' if n == 1 else 'direcciones'}] {asunto}"
+    return mensaje
 
 
 def construir_mensaje(config, destinos, asunto, cuerpo, pdf, nombre_pdf, cuerpo_html=None, ocultos=()):

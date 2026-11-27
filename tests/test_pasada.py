@@ -101,8 +101,9 @@ class Registro:
     def __init__(self):
         self.avisos, self.correos = [], []
 
-    def avisar_jornada(self, jornada, raiz, simular=False, sin_avisos=False):
+    def avisar_jornada(self, jornada, raiz, simular=False, sin_avisos=False, pruebas=False):
         self.avisos.append((jornada["id"], simular, sin_avisos))
+        self.pruebas = pruebas
 
     def enviar(self, config, mensaje):
         self.correos.append(mensaje)
@@ -331,7 +332,7 @@ def test_estado_ausente_o_corrupto_es_vacio(tmp_path, contenido):
     if contenido is not None:
         (tmp_path / ".automatico").mkdir()
         (tmp_path / ".automatico" / "estado.json").write_text(contenido, encoding="utf-8")
-    assert pasada.cargar_estado(tmp_path) == {"jornadas": {}, "fallos": {}}
+    assert pasada.cargar_estado(tmp_path) == {"jornadas": {}, "fallos": {}, "fallos_pruebas": {}}
 
 
 def test_estado_corrupto_no_impide_la_pasada(repo, base):
@@ -514,3 +515,19 @@ def test_evento_especial_fuera_de_seguimiento_o_aplazado(repo, base, capsys):
     assert pasar(repo, fam, Registro(), ahora=VIERNES + timedelta(hours=1)) == 0
     assert "14070" not in _indice(repo)
     assert "14070 (05/12/2026) aplazada" in capsys.readouterr().out
+
+
+def test_pasada_con_avisos_a_pruebas_sin_publicar(repo, base):
+    _suscritos(repo)
+    datos = json.loads((repo / "correo.json").read_text(encoding="utf-8"))
+    (repo / "correo.json").write_text(json.dumps({**datos, "pruebas": ["pruebas@ejemplo.es"]}), encoding="utf-8")
+    fam = Fam(portada_con_especial(("14037", "28/11")), {"14037": jornada(base, "14037", "28/11/2026")})
+    reg = Registro()
+    antes = _sha(repo)
+    assert pasar(repo, fam, reg, publicar=False, pruebas=True) == 0
+    assert _sha(repo) == antes and not (repo / ".automatico").exists()
+    assert reg.avisos == [("14037", False, False)] and reg.pruebas is True
+    assert len(reg.correos) == 2
+    for m in reg.correos:
+        assert m["To"] == "pruebas@ejemplo.es" and m["Bcc"] is None and m["Subject"].startswith("[PRUEBA · ")
+    assert not (repo / ".avisos" / "enviados.json").exists()
