@@ -66,7 +66,7 @@ El sistema MUST asignar cada fila del PDF al grupo con la misma descripción de 
 - **THEN** el grupo recibe cámara 10:05 y pista 10:10, sin hora de calentamiento
 
 ### Requirement: Horarios de convocatorias con acceso e inicio
-Cuando las únicas columnas de hora de la tabla de la convocatoria sean «Acceso» e «Inicio», el sistema MUST asignar cada fila al grupo con la misma descripción de prueba y nombre de grupo y MUST tomar la hora de «Acceso» como la de cámara de llamadas. Si «Inicio» tiene un único valor, la hora de inicio del grupo MUST ser la de la convocatoria; si no, MUST conservarse la de la FAM. El grupo MUST quedar sin horarios si la cámara es posterior al inicio, si hay filas distintas para él o si no queda ninguna hora.
+Cuando las únicas columnas de hora de la tabla sean «Acceso» e «Inicio», el sistema MUST asignar cada fila al grupo con la misma descripción de prueba y nombre y tomar «Acceso» como la hora de cámara de llamadas. El inicio del grupo MUST ser el de la convocatoria si tiene un único valor, y el de la FAM si no. El grupo MUST quedar sin horarios si la cámara es posterior al inicio, hay filas distintas para él o no queda ninguna hora.
 
 #### Scenario: La FAM publica como inicio la hora de acceso
 - **WHEN** la convocatoria da acceso 09:30 e inicio 10:00 al "Grupo A" de "Jabalina (600g) Sub 16 Masculino" y la FAM lo publica a las 09:30

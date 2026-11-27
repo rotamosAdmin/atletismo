@@ -1,7 +1,8 @@
 """Fecha y horarios de los grupos: lectura del PDF «Reglamento y horario» (la convocatoria) de la FAM.
 
-Hay dos tipos de tabla: la de cuatro horas (calentamiento, cámara, pista e inicio) y la de solo
-«Acceso» e «Inicio».
+Una tabla puede traer calentamiento, cámara, pista e inicio, o solo algunas de esas horas (siempre
+con «Inicio»). La que solo tiene «Acceso» e «Inicio» es distinta: «Acceso» es la cámara de llamadas y
+su inicio prevalece sobre el de la FAM.
 
 La tabla del PDF es una rejilla dibujada con líneas. Las columnas de hora y de serie llevan una línea
 por celda combinada (un mismo juego de horas puede servir a varias pruebas) y la columna de prueba,
@@ -9,8 +10,8 @@ una por prueba; por eso se lee por geometría y no por el texto.
 
 - ``leer_fecha(bytes)`` devuelve el día de la convocatoria (línea «DÍA:» de la primera página).
 - ``leer_pdf(bytes)`` devuelve una fila por (prueba, serie o grupo) con las horas leídas.
-- ``asignar(jornada, filas)`` las cruza con los grupos de la FAM y solo acepta las que se pueden
-  garantizar; el resto de grupos se queda sin horarios y se explica por qué.
+- ``asignar(jornada, filas)`` las cruza con los grupos de la FAM y solo acepta las horas que se pueden
+  garantizar; de lo que falta o se rechaza se explica por qué.
 """
 
 import io
@@ -23,8 +24,8 @@ from .texto import normalizar
 HORA = re.compile(r"^\d{1,2}:\d{2}$")
 LINEA_DIA = re.compile(r"^\s*D[IÍ]A\s*:(.*)$", re.IGNORECASE | re.MULTILINE)
 FECHA = re.compile(r"(?<!\d)\d{1,2}/\d{1,2}/\d{4}(?!\d)")
-CAMPOS_HORA = ("calentamiento", "camara", "pista", "inicio")
-CAMPOS_ACCESO = ("acceso", "inicio")      # tabla de dos horas
+CAMPOS_PREVIOS = ("calentamiento", "camara", "pista")   # las horas anteriores al inicio
+CAMPOS_ACCESO = ("acceso", "inicio")                    # tabla de solo «Acceso» e «Inicio»
 TOLERANCIA = 0.8      # pt: las líneas de dos columnas a la misma altura pueden diferir en décimas
 MARGEN_X = 3.0        # pt: holgura al decidir a qué columna pertenece una línea o una palabra
 ANCHO_MAXIMO_COLUMNA = 250.0
@@ -36,7 +37,7 @@ class PdfIlegible(ValueError):
 
 
 class PlantillaDesconocida(ValueError):
-    """El PDF no tiene ninguna de las dos tablas de horarios conocidas (o le falta alguna columna)."""
+    """El PDF no tiene una tabla de horarios con las columnas «Inicio», «Prueba» y la de grupo o serie."""
 
 
 # --- lectura del PDF ----------------------------------------------------------------------------------
@@ -158,16 +159,14 @@ def _hora(texto):
 
 
 def _campos(columnas):
-    """Campos de hora de una tabla según sus columnas, o None si no es de un tipo conocido.
+    """Columnas de hora que se leen de una tabla (o fila) con esas columnas; siempre acaban en «inicio».
 
-    Una tabla de cuatro horas a la que le falta alguna no se toma por una de dos.
+    «Acceso» solo se lee cuando no hay calentamiento, cámara ni pista; en las demás tablas se ignora.
     """
-    if all(c in columnas for c in CAMPOS_HORA):
-        return CAMPOS_HORA
-    if all(c in columnas for c in CAMPOS_ACCESO) and not any(
-            c in columnas for c in ("calentamiento", "camara", "pista")):
+    previos = tuple(c for c in CAMPOS_PREVIOS if c in columnas)
+    if not previos and "acceso" in columnas:
         return CAMPOS_ACCESO
-    return None
+    return (*previos, "inicio")
 
 
 def _filas_del_tramo(palabras, segmentos, columnas, y_ini, y_fin, pagina, continuacion=False):
@@ -192,11 +191,12 @@ def _filas_del_tramo(palabras, segmentos, columnas, y_ini, y_fin, pagina, contin
 
 
 def leer_pdf(datos):
-    """Lee las filas de horarios del PDF: ``{prueba, grupo, pagina}`` y sus campos de hora.
+    """Lee las filas de horarios del PDF: ``{prueba, grupo, pagina}`` y las columnas de hora de su tabla.
 
-    Según la tabla, ``calentamiento, camara, pista, inicio`` o ``acceso, inicio``. Cada hora es una
-    lista (normalmente de un valor) para poder detectar celdas ambiguas. Lanza ``PdfIlegible`` si no es
-    un PDF y ``PlantillaDesconocida`` si no tiene la tabla esperada.
+    Las columnas son ``acceso, inicio`` o ``inicio`` con las que haya de ``calentamiento, camara,
+    pista``. Cada hora es una lista (normalmente de un valor) para poder detectar celdas vacías o
+    ambiguas. Lanza ``PdfIlegible`` si no es un PDF y ``PlantillaDesconocida`` si no tiene la tabla
+    esperada.
     """
     import pdfplumber  # solo se necesita al leer un PDF; su ausencia es un error local, no del PDF
 
@@ -222,8 +222,7 @@ def leer_pdf(datos):
             for i, cab in enumerate(cabeceras):
                 fin = (cabeceras[i + 1]["top"] - 27) if i + 1 < len(cabeceras) else fin_pagina
                 columnas = _columnas(palabras, segmentos, cab["top"], fin)
-                horas = _campos(columnas) or CAMPOS_HORA
-                faltan = [r for r in (*horas, "prueba", "serie") if r not in columnas]
+                faltan = [r for r in ("inicio", "prueba", "serie") if r not in columnas]
                 if faltan:
                     raise PlantillaDesconocida(
                         f"la tabla de la página {numero} no tiene las columnas: {', '.join(faltan)}")
@@ -248,83 +247,105 @@ def _clave(prueba, grupo):
     return normalizar(prueba), normalizar(grupo)
 
 
-def _motivo(candidatas, hora_grupo):
-    """Motivo por el que no se pueden aceptar las filas del PDF de un grupo, o None si son válidas.
+def _evaluar(candidatas, hora_fam):
+    """Qué se puede aceptar de las filas del PDF de un grupo: ``(horas, faltan, motivo)``.
 
-    ``hora_grupo`` (la hora de la FAM) solo se compara en las tablas de cuatro horas: en las de acceso
-    e inicio manda la convocatoria.
+    ``horas`` son las celdas con un único valor y ``faltan``, las demás columnas de la tabla con su
+    explicación: nunca se elige entre varios valores. ``motivo`` no es None si no se puede aceptar
+    ninguna hora del grupo. ``hora_fam`` solo se compara con el inicio fuera de las tablas de acceso e
+    inicio, donde manda la convocatoria.
     """
     if not candidatas:
-        return "sin fila en el PDF"
-    if len({tuple(tuple(f[c]) for c in _campos(f)) for f in candidatas}) > 1:
-        return "varias filas distintas en el PDF"
+        return {}, {}, "sin fila en el PDF"
+    if len({tuple((c, tuple(f[c])) for c in _campos(f)) for f in candidatas}) > 1:
+        return {}, {}, "varias filas distintas en el PDF"
     fila = candidatas[0]
     campos = _campos(fila)
+    horas, faltan = {}, {}
     for campo in campos:
         valores = fila[campo]
-        if len(valores) > 1:
-            return f"celda de {campo} con varios valores ({', '.join(valores)})"
-        if not valores:
-            return f"el PDF no trae la hora de {campo}"
-    if campos == CAMPOS_HORA and _minutos(fila["inicio"][0]) != _minutos(hora_grupo):
-        return f"el inicio del PDF ({fila['inicio'][0]}) no coincide con el de la FAM ({hora_grupo})"
-    orden = [_minutos(fila[c][0]) for c in campos]
-    if orden != sorted(orden):
-        return "horas fuera de orden en el PDF (" + ", ".join(f"{fila[c][0]}" for c in campos) + ")"
-    return None
+        if len(valores) == 1:
+            horas[campo] = valores[0]
+        elif valores:
+            faltan[campo] = f"celda de {campo} con varios valores ({', '.join(valores)})"
+        else:
+            faltan[campo] = f"el PDF no trae la hora de {campo}"
+    if not horas:
+        return {}, faltan, "; ".join(faltan.values())
+    con_fam = bool(HORA.match(hora_fam or ""))
+    inicio = horas.get("inicio")
+    if campos != CAMPOS_ACCESO and inicio and not (con_fam and _minutos(inicio) == _minutos(hora_fam)):
+        return {}, faltan, f"el inicio del PDF ({inicio}) no coincide con el de la FAM ({hora_fam})"
+    # El orden se comprueba con el inicio que se va a mostrar: el del PDF o, si no lo hay, el de la FAM.
+    mostradas = [horas[c] for c in campos[:-1] if c in horas]
+    if inicio or con_fam:
+        mostradas.append(inicio or hora_fam)
+    if [_minutos(h) for h in mostradas] != sorted(_minutos(h) for h in mostradas):
+        return {}, faltan, f"horas fuera de orden en el PDF ({', '.join(mostradas)})"
+    return horas, faltan, None
 
 
 def _inicio_de_la_prueba(descripcion, por_clave):
     """Primer inicio válido de las filas de acceso e inicio de una prueba (de cualquier club), o None."""
-    inicios = [filas[0]["inicio"][0] for (prueba, _), filas in por_clave.items()
-               if prueba == normalizar(descripcion) and _campos(filas[0]) == CAMPOS_ACCESO
-               and _motivo(filas, None) is None]
+    inicios = []
+    for (prueba, _), filas in por_clave.items():
+        if prueba == normalizar(descripcion) and _campos(filas[0]) == CAMPOS_ACCESO:
+            horas, _, motivo = _evaluar(filas, None)
+            if motivo is None and "inicio" in horas:
+                inicios.append(horas["inicio"])
     return min(inicios, key=_minutos, default=None)
 
 
 def asignar(jornada, filas, club=None):
-    """Escribe ``grupo["horario"]`` en los grupos cuya fila del PDF se puede aceptar.
+    """Escribe ``grupo["horario"]`` en los grupos con alguna hora del PDF que se pueda aceptar.
 
-    Con una tabla de cuatro horas el horario es ``{calentamiento, camara, pista}`` y las horas de la FAM
-    no se tocan. Con una de acceso e inicio es ``{acceso}``, la hora del grupo pasa a ser el inicio del
-    PDF y la de la prueba, el primero de sus inicios.
+    El horario lleva las que haya de ``calentamiento, camara, pista``; puede estar vacío si la única
+    hora es el inicio, así que «tiene horarios» es que la clave exista. Con una tabla de acceso e inicio,
+    «acceso» es la cámara, la hora del grupo pasa a ser el inicio del PDF (si lo hay) y la de la prueba,
+    el primero de sus inicios; con las demás, las horas de la FAM no se tocan.
 
     Devuelve el informe: ``total``, ``identificados``, ``sin_identificar`` (cada grupo con su motivo y
-    si tiene atletas del club propio), ``sustituidas`` (grupos cuya hora de inicio ha cambiado, con la
-    de ``antes`` y la de ``despues``) y ``filas_sin_grupo`` (filas del PDF sin grupo en la FAM).
+    si tiene atletas del club propio), ``incompletos`` (los identificados a los que ``faltan`` horas de
+    las columnas de su tabla), ``columnas_ausentes`` (de calentamiento, cámara y pista, fuera de las
+    tablas de acceso e inicio), ``sustituidas`` (grupos cuya hora de inicio ha cambiado, con la de
+    ``antes`` y la de ``despues``) y ``filas_sin_grupo`` (filas del PDF sin grupo en la FAM).
     """
     por_clave = {}
     for f in filas:
         por_clave.setdefault(_clave(f["prueba"], f["grupo"]), []).append(f)
 
-    total, identificados, sin_identificar, sustituidas, usadas = 0, 0, [], [], set()
+    total, identificados, usadas = 0, 0, set()
+    sin_identificar, incompletos, sustituidas = [], [], []
     for prueba in jornada["pruebas"]:
         for grupo in prueba["grupos"]:
             total += 1
             grupo.pop("horario", None)
             clave = _clave(prueba["descripcion"], grupo["nombre"])
-            candidatas = por_clave.get(clave, [])
             usadas.add(clave)
-            motivo = _motivo(candidatas, grupo["hora"])
+            horas, faltan, motivo = _evaluar(por_clave.get(clave, []), grupo["hora"] or prueba.get("hora", ""))
             datos = {"evento": prueba["evento"], "prueba": prueba["descripcion"], "grupo": grupo["nombre"]}
             propio = bool(club) and any(club.es_propio(a.get("club", "")) for a in grupo["atletas"])
             if motivo is not None:
                 sin_identificar.append({**datos, "motivo": motivo, "propio": propio})
                 continue
-            f = candidatas[0]
             identificados += 1
-            if _campos(f) == CAMPOS_HORA:
-                grupo["horario"] = {c: f[c][0] for c in ("calentamiento", "camara", "pista")}
-                continue
-            antes, despues = grupo["hora"], f["inicio"][0]
-            grupo["horario"] = {"acceso": f["acceso"][0]}
-            grupo["hora"] = despues
-            if not (HORA.match(antes) and _minutos(antes) == _minutos(despues)):
-                sustituidas.append({**datos, "antes": antes, "despues": despues, "propio": propio})
+            if faltan:
+                incompletos.append({**datos, "faltan": list(faltan), "motivo": "; ".join(faltan.values()),
+                                    "propio": propio})
+            de_acceso = _campos(por_clave[clave][0]) == CAMPOS_ACCESO
+            if de_acceso and "acceso" in horas:
+                horas["camara"] = horas["acceso"]
+            grupo["horario"] = {c: horas[c] for c in CAMPOS_PREVIOS if c in horas}
+            if de_acceso and "inicio" in horas:
+                antes, despues = grupo["hora"], horas["inicio"]
+                grupo["hora"] = despues
+                if not (HORA.match(antes) and _minutos(antes) == _minutos(despues)):
+                    sustituidas.append({**datos, "antes": antes, "despues": despues, "propio": propio})
         inicio = _inicio_de_la_prueba(prueba["descripcion"], por_clave)
         if inicio:
             prueba["hora"] = inicio
 
+    ausentes = {c for f in filas if _campos(f) != CAMPOS_ACCESO for c in CAMPOS_PREVIOS if c not in f}
     filas_sin_grupo = []
     vistas = set()
     for clave, lista in por_clave.items():
@@ -332,4 +353,5 @@ def asignar(jornada, filas, club=None):
             vistas.add(clave)
             filas_sin_grupo.append({"prueba": lista[0]["prueba"], "grupo": lista[0]["grupo"]})
     return {"total": total, "identificados": identificados, "sin_identificar": sin_identificar,
+            "incompletos": incompletos, "columnas_ausentes": [c for c in CAMPOS_PREVIOS if c in ausentes],
             "sustituidas": sustituidas, "filas_sin_grupo": filas_sin_grupo}

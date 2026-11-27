@@ -118,20 +118,25 @@ test('El inicio es el del grupo, y el de la prueba solo si el grupo no tiene hor
   assert.strictEqual(L.horasDe({ horario }, undefined), null);
 });
 
-test('Sin horario o con horario incompleto no hay horas', () => {
+test('Sin horario no hay horas', () => {
   assert.strictEqual(L.horasDe({ hora: '16:04' }, {}), null);
-  assert.strictEqual(L.horasDe({ hora: '16:04', horario: {} }, {}), null);
-  assert.strictEqual(L.horasDe({ hora: '16:04', horario: { calentamiento: '15:24', camara: '15:54' } }, {}), null);
+  assert.strictEqual(L.horasDe({ horario: {} }, {}), null);          // sin ninguna hora de inicio
   assert.strictEqual(L.horasDe(null, null), null);
 });
 
-test('Grupo con acceso e inicio: dos horas, con el inicio destacado', () => {
-  const g = { nombre: 'Grupo A', hora: '10:00', horario: { acceso: '09:30' } };
-  const horas = L.horasDe(g, { hora: '10:00' });
-  assert.deepStrictEqual(horas.map(h => [h.etiqueta, h.hora, !!h.destacado]),
-    [['Acceso', '09:30', false], ['Inicio', '10:00', true]]);
-  assert.strictEqual(L.horarioDe({ horarios: 'ok' }, g, {}).tipo, 'horas');
-  assert.strictEqual(L.horasDe({ hora: '10:00', horario: { acceso: '' } }, {}), null);
+const tira = horario => L.horasDe({ nombre: 'Grupo A', hora: '10:00', horario }, { hora: '10:00' })
+  .map(h => [h.etiqueta, h.hora, !!h.destacado]);
+
+test('Se muestran las horas que haya, en orden y con el inicio destacado al final', () => {
+  assert.deepStrictEqual(tira({ camara: '09:30' }), [['Cámara', '09:30', false], ['Inicio', '10:00', true]]);
+  assert.deepStrictEqual(tira({ pista: '09:50', calentamiento: '09:00' }),
+    [['Calentamiento', '09:00', false], ['Pista', '09:50', false], ['Inicio', '10:00', true]]);
+  assert.deepStrictEqual(tira({}), [['Inicio', '10:00', true]]);
+  assert.strictEqual(L.horarioDe({ horarios: 'ok' }, { hora: '10:00', horario: {} }, {}).tipo, 'horas');
+});
+
+test('Un JSON publicado antes con «acceso» se muestra como cámara', () => {
+  assert.deepStrictEqual(tira({ acceso: '09:30' }), [['Cámara', '09:30', false], ['Inicio', '10:00', true]]);
 });
 
 test('Qué se muestra de los horarios según el estado de la jornada', () => {

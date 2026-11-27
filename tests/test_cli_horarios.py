@@ -6,6 +6,7 @@ import pytest
 
 from fam import __main__ as cli
 from fam.lector import extraer_jornada, leer_prueba
+import pdfs_sinteticos
 from conftest import URL_14036, ObtenerFixtures, leer_fixture
 from pdfs_sinteticos import bloque, fila, pdf_horarios
 from test_lector import fallo_404, pdf_con_dia, pdf_de_event14
@@ -30,6 +31,7 @@ def test_resumen_con_todos_los_grupos_identificados(tmp_path, monkeypatch, capsy
     out = capsys.readouterr().out
     assert "Horarios: 6 de 6 grupos identificados (PDF modificado_jornadamenores_gallur_2026_11_22.pdf)" in out
     assert "Sin horarios:" not in out and "AVISO: sin horarios" not in out
+    assert "orarios incompletos" not in out and "no tiene las columnas" not in out
     assert "no se han podido leer los horarios" not in out
 
 
@@ -68,6 +70,30 @@ def test_resumen_de_las_horas_sustituidas_destacando_el_club_propio(tmp_path, mo
             + texto.format("B", grupos[1]["hora"])) in out
 
 
+@pytest.mark.parametrize("en_actions,prefijo", [(False, "AVISO: "), (True, "::warning::")])
+def test_resumen_de_columnas_ausentes_y_horarios_incompletos(tmp_path, monkeypatch, capsys,
+                                                             en_actions, prefijo):
+    grupos = leer_prueba(leer_fixture("14036_event14.html"))
+    clubes = [{a["club"] for a in g["atletas"]} for g in grupos]
+    club = sorted(clubes[0] - clubes[1])[0]          # compite en el grupo A y no en el B
+    columnas, cabeceras = pdfs_sinteticos.PLANTILLAS["cuatro"]
+    x0, x1 = columnas["pista"]
+    monkeypatch.setitem(pdfs_sinteticos.PLANTILLAS, "cuatro",                           # sin columna de pista
+                        ({k: v for k, v in columnas.items() if k != "pista"},
+                         [c for c in cabeceras if not x0 <= c[0] < x1]))
+    filas = [fila(g["nombre"], {"calentamiento": ["08:00", "08:10"], "camara": ["09:30"],
+                                "inicio": [g["hora"]]}, ["Longitud Sub 10 Masculino"]) for g in grupos]
+    pdf = pdf_horarios([[bloque("cuatro", filas)]])
+    assert _lanzar(tmp_path, monkeypatch, lambda url: pdf, club=club, en_actions=en_actions) == 0
+    out = capsys.readouterr().out
+    assert "Horarios: 6 de 6 grupos identificados" in out
+    assert f"{prefijo}la tabla de la convocatoria no tiene las columnas de hora: pista" in out
+    motivo = ": celda de calentamiento con varios valores (08:00, 08:10)"
+    assert (f"{prefijo}horarios incompletos (grupo del club propio): Longitud Sub 10 Masculino - Grupo A"
+            + motivo) in out
+    assert "  Horarios incompletos: Longitud Sub 10 Masculino - Grupo B" + motivo in out
+
+
 def test_resumen_si_el_pdf_da_404_se_publica_igualmente(tmp_path, monkeypatch, capsys):
     def fallo(url):
         raise OSError("404 Client Error: Not Found")
@@ -84,7 +110,8 @@ def test_la_fecha_de_la_convocatoria_se_conserva_si_despues_el_pdf_da_404(tmp_pa
     assert _lanzar(tmp_path, monkeypatch, lambda url: pdf_con_dia("28/11/2026")) == 0
     primera = json.loads(ruta.read_text(encoding="utf-8"))
     assert (primera["fecha"], primera["fecha_convocatoria"]) == ("28/11/2026", True)
-    assert "AVISO: la convocatoria indica el 28/11/2026 y las páginas de la FAM el 22/11/2026"         in capsys.readouterr().out
+    aviso = "AVISO: la convocatoria indica el 28/11/2026 y las páginas de la FAM el 22/11/2026"
+    assert aviso in capsys.readouterr().out
 
     for _ in range(2):  # la fecha conservada se sigue recordando en las ejecuciones siguientes
         assert _lanzar(tmp_path, monkeypatch, fallo_404) == 0

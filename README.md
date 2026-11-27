@@ -69,6 +69,9 @@ Al terminar muestra un resumen. Conviene revisar:
   (ver [Fecha de la jornada](#fecha-de-la-jornada)); conviene comprobar que es la buena.
 - **Hora de inicio sustituida por la de la convocatoria**: grupos cuya hora publicada por la FAM se ha
   cambiado; los del club propio salen como `AVISO`.
+- **AVISO: la tabla de la convocatoria no tiene las columnas de hora: …** y **Horarios incompletos**: horas
+  que no se van a mostrar (ver [Horarios](#horarios-de-calentamiento-cámara-y-pista)); comprobar en el PDF
+  que de verdad faltan.
 
 Para ver la web en local:
 
@@ -121,8 +124,8 @@ antiguo. Consecuencias:
 3. **Buscar atleta**: escribe parte del nombre (da igual acentos y mayúsculas, p. ej. `tono pogaze`) o el
    dorsal exacto (`144`). Busca en todos los clubes publicados (con `"alcance": "club"`, solo el propio).
 4. **Por hora / Por atleta**: la vista por atleta junta todas las pruebas de cada atleta, ordenadas por hora.
-5. Bajo cada grupo (y bajo cada prueba en la vista por atleta) se ven los **horarios**: calentamiento,
-   cámara, pista e inicio, o acceso e inicio, según la convocatoria (ver
+5. Bajo cada grupo (y bajo cada prueba en la vista por atleta) se ven los **horarios** que dé la
+   convocatoria: calentamiento, cámara, pista e inicio (ver
    [Horarios de calentamiento, cámara y pista](#horarios-de-calentamiento-cámara-y-pista)).
 6. Con la jornada terminada se ven el **resultado** y el **puesto** junto a la MI. DNS, DNF, DQ y NM se
    muestran tal cual. La etiqueta **Mejora MI** indica que el resultado supera la MI (tiempo menor en
@@ -164,36 +167,39 @@ del día), se **conserva la fecha leída de ella anteriormente**, guardada en `w
 
 La FAM publica, enlazado en el índice de cada jornada como «Reglamento y horario», un PDF con las horas de
 cada serie o grupo. Al extraer una jornada se descarga (una petición más, con la misma pausa) y se leen
-esas horas. Hay dos tipos de tabla:
+esas horas. **Se muestran las que la convocatoria dé con claridad**; las que falten se omiten.
 
 | Columnas de hora de la convocatoria | Qué se muestra | Hora de inicio |
 |---|---|---|
-| **Acceso a la zona de calentamiento**, **cámara de llamadas**, **acceso a pista** e **inicio** | Las cuatro | La que publica la FAM en la página de la prueba |
-| Solo **acceso** e **inicio** (p. ej. algunos organizadores externos) | Las dos | La de la convocatoria, aunque la FAM publique otra |
+| **Acceso a la zona de calentamiento**, **cámara de llamadas**, **acceso a pista** e **inicio**, o solo algunas (siempre con «Inicio») | Las que haya | La que publica la FAM en la página de la prueba |
+| Solo **acceso** e **inicio** (p. ej. algunos organizadores externos) | «Acceso» como **Cámara**, e inicio | La de la convocatoria, aunque la FAM publique otra |
 
 Cada fila del PDF se asigna a un grupo por su descripción y su nombre (`800m Femenino` + `Serie 2`):
 
-- **Cuatro horas**: solo se acepta si **su inicio coincide con el de la FAM** y las horas van en orden
-  (calentamiento ≤ cámara ≤ pista ≤ inicio).
-- **Acceso e inicio**: se acepta si cada hora tiene un único valor y el acceso no es posterior al inicio.
-  La hora del grupo pasa a ser el inicio del PDF y la de la prueba, el primero de sus inicios.
+- Una celda **vacía o con dos horas** se omite (nunca se elige entre ellas) y las demás se muestran.
+- Las horas mostradas deben ir **en orden** (calentamiento ≤ cámara ≤ pista ≤ inicio).
+- Con calentamiento, cámara o pista (o solo «Inicio»), el inicio del PDF debe **coincidir con el de la
+  FAM**. Si el PDF no lo trae, las demás horas no pueden ser posteriores al de la FAM.
+- Con **acceso e inicio**, la hora del grupo pasa a ser el inicio del PDF y la de la prueba, el primero de
+  sus inicios. Si el inicio está vacío o es doble, se conserva la hora de la FAM.
 
-Un grupo cuya fila es dudosa (una celda con dos horas, sin fila en el PDF, filas distintas para el mismo
-grupo…) se queda **sin horarios** y con la hora de la FAM: es preferible no mostrar nada que una hora
-equivocada.
+Un grupo se queda **sin ningún horario**, y con la hora de la FAM, si sus horas van fuera de orden, el
+inicio no coincide, no tiene fila en el PDF, tiene filas distintas o ninguna celda es legible: es
+preferible no mostrar nada que una hora equivocada.
 
 | Qué ocurre | Web | Correo y PDF del aviso |
 |---|---|---|
-| Todo identificado | Tira con las horas bajo cada grupo, con el inicio resaltado | La misma tira bajo cada grupo |
-| Un grupo no identificado | «Horarios específicos no disponibles» en ese grupo | La misma marca (recuadro con «(!)», visible también impreso en blanco y negro) |
+| Grupo con alguna hora | Tira con las horas que haya, con el inicio resaltado | La misma tira bajo cada grupo |
+| Grupo sin ninguna hora | «Horarios específicos no disponibles» en ese grupo | La misma marca (recuadro con «(!)», visible también impreso en blanco y negro) |
 | No se puede leer el PDF | «Error conectando con la Federación, recomendada verificación manual» al inicio | El mismo aviso al principio; el resto del aviso sale igual |
 | La FAM aún no ha publicado el PDF | Sin horarios ni avisos | Sin horarios ni avisos |
 
 - La ejecución resume lo leído: `Horarios: 33 de 33 grupos identificados (PDF gallur_….pdf)` y, uno a uno, los
-  grupos sin horarios con el motivo. Los del **club propio** salen como `AVISO`.
-- La ejecución lista además cada grupo cuya hora de inicio se ha sustituido (la anterior y la nueva).
-- Solo se reconocen esas dos plantillas. Cualquier otra (por ejemplo, una con solo «Inicio», o la de cuatro
-  horas a la que le falte una columna) cuenta como PDF no legible.
+  grupos sin horarios o con horas incompletas, con el motivo. Los del **club propio** salen como `AVISO`.
+- La ejecución lista además cada grupo cuya hora de inicio se ha sustituido (la anterior y la nueva) y las
+  columnas de hora que no tenga la tabla. Si la FAM cambiara el título de una columna, esa hora dejaría de
+  verse y solo lo delataría este aviso.
+- Una tabla sin columna «Inicio», «Prueba» o de grupo o serie cuenta como PDF no legible.
 - Si el PDF falla (descarga, formato o plantilla), la jornada **se publica igualmente** sin horarios y con
   las horas de la FAM, también las que una ejecución anterior hubiera sustituido (la
   [fecha](#fecha-de-la-jornada), en cambio, se conserva).
@@ -299,7 +305,7 @@ Por prueba en la que compite el club, ordenadas por hora: hora de la prueba, des
 hora, y los atletas **del club** con dorsal, nombre, categoría, calle u orden de salida y MI (o
 «Sin MI»), ordenados por calle u orden como en la web. Si el grupo empieza a una hora distinta de la de la
 prueba, se indica «la prueba empieza a las X». Con los horarios leídos del PDF de la FAM, bajo cada grupo van las
-horas de calentamiento, cámara, pista e inicio, o de acceso e inicio (ver
+horas que haya de calentamiento, cámara, pista e inicio (ver
 [Horarios](#horarios-de-calentamiento-cámara-y-pista)).
 No lleva resultados, puestos, licencias, fechas de
 nacimiento ni atletas de otros clubes. El PDF lleva en el pie «Página X de N» en todas las páginas y, a
@@ -317,7 +323,7 @@ plano, que es la que muestra un cliente de correo sin HTML:
 
 - Solo con la jornada en **Lista de salida**; en curso o finalizada no se envía nada.
 - Una vez por jornada y club: al relanzar (p. ej. con resultados) no se reenvía si el PDF no cambia. Si
-  cambia la fecha, una hora, un horario de acceso, calentamiento, cámara o pista, una prueba, los atletas del club, o la
+  cambia la fecha, una hora, un horario de calentamiento, cámara o pista, una prueba, los atletas del club, o la
   calle, el orden o la MI de alguno, o el aviso pasa a llevar (o a dejar de llevar) el error de lectura de
   horarios, se envía de nuevo.
 - Lo enviado se anota en `.avisos/enviados.json` (local, no versionado). Un envío fallido no se anota y

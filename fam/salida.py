@@ -36,13 +36,14 @@ CAMPOS_ATLETA_PUBLICOS = (
 
 
 CAMPOS_HORARIO_PUBLICOS = ("calentamiento", "camara", "pista")
-CAMPOS_HORARIO_ACCESO = ("acceso",)      # convocatorias con solo «Acceso» e «Inicio»
 
 
 def horario_publico(horario):
-    """Solo las horas del PDF, de una forma u otra (el inicio es la hora del grupo, que ya se publica)."""
-    campos = CAMPOS_HORARIO_ACCESO if "acceso" in horario else CAMPOS_HORARIO_PUBLICOS
-    return {k: horario[k] for k in campos}
+    """Las horas del PDF que tenga el grupo (el inicio es la hora del grupo, que ya se publica).
+
+    Puede quedar vacío: la única hora de la convocatoria es el inicio.
+    """
+    return {k: horario[k] for k in CAMPOS_HORARIO_PUBLICOS if k in horario}
 
 
 def es_finalizada(prueba):
@@ -114,7 +115,7 @@ def datos_publicos(jornada, club=None):
                         "nombre": g["nombre"],
                         "fecha": g["fecha"],
                         "hora": g["hora"],
-                        **({"horario": horario_publico(g["horario"])} if g.get("horario") else {}),
+                        **({"horario": horario_publico(g["horario"])} if g.get("horario") is not None else {}),
                         "atletas": [
                             {k: a.get(k, [] if k == "intentos" else "") for k in CAMPOS_ATLETA_PUBLICOS}
                             for a in g["atletas"]

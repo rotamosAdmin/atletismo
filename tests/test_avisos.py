@@ -1100,10 +1100,10 @@ def test_registro_anterior_a_los_horarios_no_reenvia_sin_pdf_y_si_con_horarios(r
     assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]  # una sola vez, porque el contenido ha cambiado
 
 
-# --- convocatorias con solo «Acceso» e «Inicio» ---------------------------------------------------------------
+# --- horarios con solo algunas horas ---------------------------------------------------------------------------
 
-def con_acceso(jornada, acceso="10:30", inicio="11:00", fecha="28/11/2026"):
-    """Copia como la deja una convocatoria de acceso e inicio: fecha, acceso, e inicio como hora."""
+def con_camara(jornada, camara="10:30", inicio="11:00", fecha="28/11/2026"):
+    """Copia como la deja una convocatoria de acceso e inicio: fecha, cámara, e inicio como hora."""
     j = copy.deepcopy(jornada)
     j["horarios"] = {"estado": "ok"}
     j["fecha"] = fecha
@@ -1111,30 +1111,54 @@ def con_acceso(jornada, acceso="10:30", inicio="11:00", fecha="28/11/2026"):
         p["hora"] = inicio
         for g in p["grupos"]:
             g["hora"] = inicio
-            g["horario"] = {"acceso": acceso}
+            g["horario"] = {} if camara is None else {"camara": camara}
     return j
 
 
-def test_acceso_e_inicio_en_texto_html_y_pdf_con_la_hora_corregida(j14036):
-    c = contenido_aviso(con_acceso(j14036), SPRINT)
+def test_camara_e_inicio_en_texto_html_y_pdf_con_la_hora_corregida(j14036):
+    c = contenido_aviso(con_camara(j14036), SPRINT)
     assert c["fecha"] == "28/11/2026"
-    assert c["pruebas"][0]["horario"] == {"acceso": "10:30"} and c["pruebas"][0]["hora_grupo"] == "11:00"
+    assert c["pruebas"][0]["horario"] == {"camara": "10:30"} and c["pruebas"][0]["hora_grupo"] == "11:00"
     texto, html_, pdf = las_tres_versiones(c)
-    assert "       Acceso 10:30 - Inicio 11:00\n" in texto and "Grupo A (11:00)" in texto
-    assert "Acceso 10:30 - Inicio 11:00" in pdf and "Grupo A - 11:00" in pdf
-    for etiqueta, hora in (("Acceso", "10:30"), ("Inicio", "11:00")):
+    assert "       Cámara 10:30 - Inicio 11:00\n" in texto and "Grupo A (11:00)" in texto
+    assert "Cámara 10:30 - Inicio 11:00" in pdf and "Grupo A - 11:00" in pdf
+    for etiqueta, hora in (("Cámara", "10:30"), ("Inicio", "11:00")):
         assert f">{etiqueta}</div>" in html_ and f">{hora}</div>" in html_
     todo = texto + html_ + pdf
-    assert "Calentamiento" not in todo and MARCA_SIN_HORARIOS not in todo and "empieza a las" not in todo
+    assert "Calentamiento" not in todo and "Pista 1" not in todo and "Acceso" not in todo
+    assert MARCA_SIN_HORARIOS not in todo and "empieza a las" not in todo
     assert "28/11/2026" in texto and "28/11/2026" in html_ and "28/11/2026" in pdf
 
 
-@pytest.mark.parametrize("cambio", [{"fecha": "02/12/2026"}, {"acceso": "10:15"}, {"inicio": "11:15"}])
-def test_un_cambio_de_fecha_o_de_horas_de_acceso_reenvia(raiz, j14036, cambio):
-    _avisar(con_acceso(j14036), raiz, Enviador())
-    res, _, _ = _avisar(con_acceso(j14036), raiz, Enviador())
+def test_falta_una_hora_se_muestran_las_demas(j14036):
+    j = con_horarios(j14036)
+    for p in j["pruebas"]:
+        for g in p["grupos"]:
+            del g["horario"]["calentamiento"]
+    c = contenido_aviso(j, SPRINT)
+    texto, html_, pdf = las_tres_versiones(c)
+    tira = "Cámara 10:25 - Pista 10:27 - Inicio 10:30"
+    assert f"       {tira}\n" in texto and tira in pdf
+    assert all(f">{e}</div>" in html_ for e in ("Cámara", "Pista", "Inicio"))
+    assert "Calentamiento" not in texto + html_ + pdf and MARCA_SIN_HORARIOS not in texto + html_ + pdf
+
+
+def test_solo_inicio_muestra_el_inicio_y_no_la_marca(j14036):
+    c = contenido_aviso(con_camara(j14036, camara=None), SPRINT)
+    assert c["pruebas"][0]["horario"] == {}
+    texto, html_, pdf = las_tres_versiones(c)
+    assert "       Inicio 11:00\n" in texto and "Inicio 11:00" in pdf and ">Inicio</div>" in html_
+    assert MARCA_SIN_HORARIOS not in texto + html_ + pdf and "Cámara" not in texto + html_ + pdf
+    assert datos_publicos(con_camara(j14036, camara=None))["pruebas"][0]["grupos"][0]["horario"] == {}
+
+
+@pytest.mark.parametrize("cambio", [{"fecha": "02/12/2026"}, {"camara": "10:15"}, {"inicio": "11:15"},
+                                    {"camara": None}])
+def test_un_cambio_de_fecha_o_de_horas_reenvia(raiz, j14036, cambio):
+    _avisar(con_camara(j14036), raiz, Enviador())
+    res, _, _ = _avisar(con_camara(j14036), raiz, Enviador())
     assert res["enviados"] == []
-    res, _, _ = _avisar(con_acceso(j14036, **cambio), raiz, Enviador())
+    res, _, _ = _avisar(con_camara(j14036, **cambio), raiz, Enviador())
     assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
 
 
@@ -1146,9 +1170,9 @@ def test_la_huella_de_una_jornada_de_cuatro_horas_no_cambia(j14036):
     assert resumen(contenido_aviso(j, SPRINT)) == "ddb09f386647a656ad74dcf95fe80141a5d2c9fa43c317e0279d7c035badde9a"
 
 
-def test_los_datos_publicos_llevan_el_acceso(j14036):
-    publicos = datos_publicos(con_acceso(j14036))
-    assert publicos["pruebas"][0]["grupos"][0]["horario"] == {"acceso": "10:30"}
+def test_los_datos_publicos_llevan_solo_las_horas_que_hay(j14036):
+    publicos = datos_publicos(con_camara(j14036))
+    assert publicos["pruebas"][0]["grupos"][0]["horario"] == {"camara": "10:30"}
 
 
 # --- 6.4 aviso al servicio técnico cuando no se pueden leer los horarios -------------------------------------

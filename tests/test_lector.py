@@ -8,6 +8,7 @@ from fam.lector import (
     leer_prueba, url_horarios, validar_url,
 )
 from fam.texto import reparar
+import pdfs_sinteticos
 from conftest import BASE, URL_14035, URL_14036, ObtenerFixtures, leer_fixture
 from pdfs_sinteticos import bloque, fila, pdf_horarios
 
@@ -308,9 +309,12 @@ def test_pdf_con_error_de_descarga_no_impide_extraer():
     assert any(a.startswith("AVISO:") and "horarios" in a and "404" in a for a in avisos)
 
 
-def test_pdf_con_plantilla_desconocida():
-    pdf = pdf_horarios([[bloque("inicio", [fila("Grupo A", {"inicio": ["10:00"]},
-                                                ["Jabalina (500g) Sub 14 Masculino"])])]])
+def test_pdf_con_plantilla_desconocida(monkeypatch):
+    columnas, cabeceras = pdfs_sinteticos.PLANTILLAS["dos"]
+    monkeypatch.setitem(pdfs_sinteticos.PLANTILLAS, "dos",                 # sin columna de grupo o serie
+                        (columnas, [c for c in cabeceras if c[2] != "Serie"]))
+    pdf = pdf_horarios([[bloque("dos", [fila("Grupo A", {"acceso": ["09:40"], "inicio": ["10:00"]},
+                                             ["Jabalina (500g) Sub 14 Masculino"])])]])
     j = extraer_con(lambda url: pdf)
     assert (j["horarios"]["estado"], j["horarios"]["tipo"]) == ("error", "plantilla")
     assert len(j["pruebas"]) == 1

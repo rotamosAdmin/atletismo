@@ -31,12 +31,16 @@ def _salida_actions(**valores):
 
 
 def informar_horarios(jornada):
-    """Resumen de los horarios del PDF: grupos identificados, horas sustituidas y grupos sin horarios."""
+    """Resumen de los horarios del PDF: grupos identificados, horas sustituidas, columnas que faltan y
+    grupos sin horarios o con horas incompletas."""
     h = jornada.get("horarios") or {}
     if h.get("estado") == "ok":
         informe = h["informe"]
         pdf = h["url"].rsplit("/", 1)[-1].split("?")[0]
         print(f"  Horarios: {informe['identificados']} de {informe['total']} grupos identificados (PDF {pdf})")
+        if informe["columnas_ausentes"]:
+            avisar("AVISO: la tabla de la convocatoria no tiene las columnas de hora: "
+                   f"{', '.join(informe['columnas_ausentes'])}")
         for g in informe["sustituidas"]:
             texto = f"{g['prueba']} - {g['grupo']}: {g['antes'] or '(sin hora)'} -> {g['despues']}"
             if g["propio"]:
@@ -50,6 +54,12 @@ def informar_horarios(jornada):
                 avisar(f"AVISO: sin horarios (grupo del club propio): {texto}")
             else:
                 print(f"  Sin horarios: {texto}")
+        for g in informe["incompletos"]:
+            texto = f"{g['prueba']} - {g['grupo']}: {g['motivo']}"
+            if g["propio"]:
+                avisar(f"AVISO: horarios incompletos (grupo del club propio): {texto}")
+            else:
+                print(f"  Horarios incompletos: {texto}")
         for f in informe["filas_sin_grupo"]:
             print(f"  Fila del PDF sin grupo en la FAM: {f['prueba']} - {f['grupo']}")
     elif h.get("estado") == "error":

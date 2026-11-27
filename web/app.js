@@ -91,21 +91,21 @@
     return lista.sort((x, y) => x.a.nombre.localeCompare(y.a.nombre, 'es'));
   }
 
-  const HORAS_COMPLETAS = [['calentamiento', 'Calentamiento'], ['camara', 'Cámara'], ['pista', 'Pista']];
-  const HORAS_ACCESO = [['acceso', 'Acceso']];
+  const HORAS_PREVIAS = [['calentamiento', 'Calentamiento'], ['camara', 'Cámara'], ['pista', 'Pista']];
 
   /**
-   * Horas de un grupo: Calentamiento, Cámara y Pista, o Acceso (según su convocatoria), y siempre Inicio
-   * al final (la hora del grupo, destacada). Devuelve null si no tiene horario o está incompleto.
+   * Horas de un grupo: las que tenga de Calentamiento, Cámara y Pista, y siempre Inicio al final (la hora
+   * del grupo, destacada). Devuelve null si no tiene horario; uno vacío es un grupo con solo inicio.
    */
   function horasDe(g, p) {
     const h = g && g.horario;
     const inicio = (g && g.hora) || (p && p.hora);
     if (!h || !inicio) return null;
-    const campos = h.acceso ? HORAS_ACCESO : HORAS_COMPLETAS;
-    if (!campos.every(([clave]) => h[clave])) return null;
+    // «acceso» es como se publicaba antes la cámara en las convocatorias de acceso e inicio
+    const horas = { ...h, camara: h.camara || h.acceso };
     return [
-      ...campos.map(([clave, etiqueta]) => ({ clave, etiqueta, hora: h[clave] })),
+      ...HORAS_PREVIAS.filter(([clave]) => horas[clave])
+        .map(([clave, etiqueta]) => ({ clave, etiqueta, hora: horas[clave] })),
       { clave: 'inicio', etiqueta: 'Inicio', hora: inicio, destacado: true },
     ];
   }
@@ -187,7 +187,7 @@
     const h = horarioDe(st.jornada, g, p);
     if (!h) return '';
     if (h.tipo === 'no_disponible') return `<div class="nodisp"><span class="i" aria-hidden="true">!</span>${MARCA_HORARIOS}</div>`;
-    return `<div class="sched${h.horas.length === 2 ? ' dos' : ''}" role="group" aria-label="Horarios">${h.horas.map(x =>
+    return `<div class="sched${h.horas.length === 4 ? ' cuatro' : ''}" role="group" aria-label="Horarios">${h.horas.map(x =>
       `<div${x.destacado ? ' class="go"' : ''}><span class="l">${esc(x.etiqueta)}</span><span class="t">${esc(x.hora)}</span></div>`).join('')}</div>`;
   }
 

@@ -157,21 +157,39 @@ def test_la_tabla_de_cuatro_horas_no_cambia():
                               **horas("09:00", "09:05", "09:10", "09:30")}]
 
 
-def test_una_tabla_con_solo_inicio_es_plantilla_desconocida():
+def sin_columnas(monkeypatch, plantilla, *quitadas):
+    """La plantilla sintética sin esas columnas (ni sus cabeceras)."""
+    columnas, cabeceras = pdfs_sinteticos.PLANTILLAS[plantilla]
+    for columna in quitadas:
+        x0, x1 = columnas[columna]
+        cabeceras = [c for c in cabeceras if not x0 <= c[0] < x1]
+    monkeypatch.setitem(pdfs_sinteticos.PLANTILLAS, plantilla,
+                        ({k: v for k, v in columnas.items() if k not in quitadas}, cabeceras))
+
+
+COMPLETA = horas("09:00", "09:05", "09:10", "09:30")
+
+
+@pytest.mark.parametrize("quitadas", [("calentamiento",), ("camara",), ("pista",), ("calentamiento", "pista"),
+                                      ("calentamiento", "camara", "pista")])
+def test_se_leen_las_tablas_a_las_que_les_faltan_horas(monkeypatch, quitadas):
+    sin_columnas(monkeypatch, "cuatro", *quitadas)
+    pdf = pdf_horarios([[bloque("cuatro", [fila("Serie 1", COMPLETA, ["800m Femenino"])])]])
+    assert leer_pdf(pdf) == [{"prueba": "800m Femenino", "grupo": "Serie 1", "pagina": 1,
+                              **{c: v for c, v in COMPLETA.items() if c not in quitadas}}]
+
+
+def test_una_tabla_con_solo_inicio_se_lee():
     pdf = pdf_horarios([[bloque("inicio", [fila("Grupo A", {"inicio": ["10:00"]}, ["800m Femenino"])])]])
-    with pytest.raises(PlantillaDesconocida):
-        leer_pdf(pdf)
+    assert leer_pdf(pdf) == [{"prueba": "800m Femenino", "grupo": "Grupo A", "pagina": 1, "inicio": ["10:00"]}]
 
 
-@pytest.mark.parametrize("columna", ["calentamiento", "camara", "pista", "inicio"])
-def test_la_de_cuatro_horas_sin_una_columna_es_plantilla_desconocida(monkeypatch, columna):
+@pytest.mark.parametrize("cabecera", ["Inicio", "Serie", "Prueba"])
+def test_sin_inicio_prueba_o_grupo_es_plantilla_desconocida(monkeypatch, cabecera):
     columnas, cabeceras = pdfs_sinteticos.PLANTILLAS["cuatro"]
-    x0, x1 = columnas[columna]
     monkeypatch.setitem(pdfs_sinteticos.PLANTILLAS, "cuatro",
-                        ({k: v for k, v in columnas.items() if k != columna},
-                         [c for c in cabeceras if not x0 <= c[0] < x1]))
-    pdf = pdf_horarios([[bloque("cuatro", [fila("Serie 1", horas("09:00", "09:05", "09:10", "09:30"),
-                                                ["800m Femenino"])])]])
+                        (columnas, [c for c in cabeceras if c[2] != cabecera]))
+    pdf = pdf_horarios([[bloque("cuatro", [fila("Serie 1", COMPLETA, ["800m Femenino"])])]])
     with pytest.raises(PlantillaDesconocida):
         leer_pdf(pdf)
 
@@ -226,16 +244,72 @@ def test_asignar_mismo_grupo_en_pruebas_distintas():
 
 @pytest.mark.parametrize("fila_mala,motivo", [
     (fila_pdf("Serie 1", "09:10", "09:20", "09:25", "10:00"), "no coincide con el de la FAM (09:30)"),
-    ({**fila_pdf("Serie 1", "10:00", "09:05", "09:10", "09:30"), "calentamiento": ["11:00", "10:00"]},
-     "varios valores"),
     (fila_pdf("Serie 1", "11:00", "09:05", "09:10", "09:30"), "fuera de orden"),
-    ({**fila_pdf("Serie 1", "09:00", "09:05", "09:10", "09:30"), "camara": []}, "no trae la hora de camara"),
+    # sin inicio en el PDF, las demás no pueden ser posteriores al de la FAM
+    ({**fila_pdf("Serie 1", "09:00", "09:05", "09:45", "09:30"), "inicio": []}, "fuera de orden"),
+    ({**fila_pdf("Serie 1", "", "", "", ""), "calentamiento": [], "camara": [], "pista": [],
+      "inicio": ["09:30", "10:00"]}, "varios valores"),
 ])
 def test_asignar_rechaza_filas_dudosas(fila_mala, motivo):
     j = jornada(("Serie 1", "09:30"))
     informe = asignar(j, [fila_mala])
     assert "horario" not in j["pruebas"][0]["grupos"][0]
-    assert informe["identificados"] == 0
+    assert informe["identificados"] == 0 and informe["incompletos"] == []
+    assert motivo in informe["sin_identificar"][0]["motivo"]
+
+
+@pytest.mark.parametrize("cambio,horario,faltan,motivo", [
+    ({"calentamiento": ["11:00", "10:00"]}, {"camara": "09:05", "pista": "09:10"}, ["calentamiento"],
+     "varios valores (11:00, 10:00)"),
+    ({"pista": []}, {"calentamiento": "09:00", "camara": "09:05"}, ["pista"], "no trae la hora de pista"),
+    ({"inicio": []}, {"calentamiento": "09:00", "camara": "09:05", "pista": "09:10"}, ["inicio"],
+     "no trae la hora de inicio"),
+    ({"inicio": ["09:30", "10:00"]}, {"calentamiento": "09:00", "camara": "09:05", "pista": "09:10"},
+     ["inicio"], "varios valores"),
+    ({"calentamiento": [], "camara": [], "pista": []}, {}, ["calentamiento", "camara", "pista"],
+     "no trae la hora de camara"),
+])
+def test_asignar_omite_solo_las_horas_vacias_o_dudosas(cambio, horario, faltan, motivo):
+    j = jornada(("Serie 1", "09:30"))
+    informe = asignar(j, [{**fila_pdf("Serie 1", "09:00", "09:05", "09:10", "09:30"), **cambio}])
+    g = j["pruebas"][0]["grupos"][0]
+    assert g["horario"] == horario and g["hora"] == "09:30"
+    assert (informe["identificados"], informe["sin_identificar"]) == (1, [])
+    [incompleto] = informe["incompletos"]
+    assert incompleto["faltan"] == faltan and motivo in incompleto["motivo"]
+
+
+def test_asignar_ninguna_hora_legible():
+    j = jornada(("Serie 1", "09:30"))
+    informe = asignar(j, [{**fila_pdf("Serie 1", "", "", "", ""), "calentamiento": [], "camara": [],
+                           "pista": [], "inicio": []}])
+    assert "horario" not in j["pruebas"][0]["grupos"][0]
+    assert informe["identificados"] == 0 and "no trae la hora" in informe["sin_identificar"][0]["motivo"]
+
+
+def test_asignar_tabla_sin_una_columna_informa_de_la_ausencia():
+    j = jornada(("Serie 1", "09:30"))
+    sin_pista = fila_pdf("Serie 1", "09:00", "09:05", "", "09:30")
+    del sin_pista["pista"]
+    informe = asignar(j, [sin_pista])
+    assert j["pruebas"][0]["grupos"][0]["horario"] == {"calentamiento": "09:00", "camara": "09:05"}
+    assert informe["columnas_ausentes"] == ["pista"] and informe["incompletos"] == []
+
+
+def test_asignar_solo_inicio_que_coincide_da_un_horario_vacio():
+    j = jornada(("Serie 1", "09:30"))
+    informe = asignar(j, [{"prueba": "800m Femenino", "grupo": "Serie 1", "inicio": ["09:30"]}])
+    assert j["pruebas"][0]["grupos"][0]["horario"] == {}
+    assert informe["identificados"] == 1
+    assert informe["columnas_ausentes"] == ["calentamiento", "camara", "pista"]
+
+
+@pytest.mark.parametrize("inicio,motivo", [(["10:00"], "no coincide"), ([], "no trae la hora de inicio")])
+def test_asignar_solo_inicio_que_no_coincide_no_cambia_la_hora(inicio, motivo):
+    j = jornada(("Serie 1", "09:30"))
+    informe = asignar(j, [{"prueba": "800m Femenino", "grupo": "Serie 1", "inicio": inicio}])
+    g = j["pruebas"][0]["grupos"][0]
+    assert "horario" not in g and g["hora"] == "09:30"
     assert motivo in informe["sin_identificar"][0]["motivo"]
 
 
@@ -283,7 +357,7 @@ def test_la_fam_publica_como_inicio_la_hora_de_acceso():
     j = jornada_jabalina(("Grupo A", "09:30"))
     informe = asignar(j, [fila_acceso("Grupo A", "09:30", "10:00")])
     assert j["pruebas"][0]["grupos"][0] == {"nombre": "Grupo A", "hora": "10:00", "atletas": [],
-                                            "horario": {"acceso": "09:30"}}
+                                            "horario": {"camara": "09:30"}}
     assert j["pruebas"][0]["hora"] == "10:00"
     assert informe["identificados"] == 1
     assert informe["sustituidas"] == [{"evento": "event1", "prueba": JABALINA, "grupo": "Grupo A",
@@ -294,8 +368,8 @@ def test_el_inicio_ya_coincide():
     j = jornada_jabalina(("Grupo A", "12:10"), hora_prueba="12:10")
     informe = asignar(j, [fila_acceso("Grupo A", "11:55", "12:10")])
     g = j["pruebas"][0]["grupos"][0]
-    assert (g["hora"], g["horario"]) == ("12:10", {"acceso": "11:55"})
-    assert informe["sustituidas"] == []
+    assert (g["hora"], g["horario"]) == ("12:10", {"camara": "11:55"})
+    assert informe["sustituidas"] == [] and informe["columnas_ausentes"] == []
 
 
 def test_la_convocatoria_prevalece_aunque_la_hora_de_la_fam_no_sea_ni_acceso_ni_inicio():
@@ -314,15 +388,13 @@ def test_la_hora_de_la_prueba_es_el_primer_inicio_de_sus_filas():
 
 
 @pytest.mark.parametrize("filas,motivo", [
-    ([{**fila_acceso("Grupo A", "09:30", "10:00"), "acceso": ["09:30", "09:45"]}], "varios valores"),
-    ([{**fila_acceso("Grupo A", "09:30", "10:00"), "inicio": ["10:00", "10:15"]}], "varios valores"),
-    ([{**fila_acceso("Grupo A", "09:30", "10:00"), "acceso": []}], "no trae la hora de acceso"),
-    ([{**fila_acceso("Grupo A", "09:30", "10:00"), "inicio": []}], "no trae la hora de inicio"),
     ([fila_acceso("Grupo A", "10:15", "10:00")], "fuera de orden"),
+    ([{**fila_acceso("Grupo A", "09:45", "10:00"), "inicio": []}], "fuera de orden"),   # posterior al de la FAM
     ([fila_acceso("Grupo A", "09:30", "10:00"), fila_acceso("Grupo A", "09:30", "10:15")],
      "varias filas distintas"),
     ([fila_acceso("Grupo A", "09:30", "10:00"),
       fila_pdf("Grupo A", "09:00", "09:05", "09:10", "09:30", JABALINA)], "varias filas distintas"),
+    ([{**fila_acceso("Grupo A", "", ""), "acceso": [], "inicio": []}], "no trae la hora de acceso"),
     ([], "sin fila en el PDF"),
 ])
 def test_una_fila_de_acceso_dudosa_deja_la_hora_de_la_fam(filas, motivo):
@@ -334,10 +406,30 @@ def test_una_fila_de_acceso_dudosa_deja_la_hora_de_la_fam(filas, motivo):
     assert motivo in informe["sin_identificar"][0]["motivo"] and informe["sustituidas"] == []
 
 
+@pytest.mark.parametrize("inicio", [[], ["10:00", "10:15"]])
+def test_inicio_dudoso_conserva_la_hora_de_la_fam_y_da_la_camara(inicio):
+    j = jornada_jabalina(("Grupo A", "10:00"), hora_prueba="10:00")
+    informe = asignar(j, [{**fila_acceso("Grupo A", "09:30", ""), "inicio": inicio}])
+    g = j["pruebas"][0]["grupos"][0]
+    assert (g["hora"], g["horario"]) == ("10:00", {"camara": "09:30"})
+    assert j["pruebas"][0]["hora"] == "10:00" and informe["sustituidas"] == []
+    assert informe["incompletos"][0]["faltan"] == ["inicio"]
+
+
+@pytest.mark.parametrize("acceso", [[], ["09:30", "09:45"]])
+def test_acceso_dudoso_deja_el_inicio_de_la_convocatoria_sin_camara(acceso):
+    j = jornada_jabalina(("Grupo A", "09:30"))
+    informe = asignar(j, [{**fila_acceso("Grupo A", "", "10:00"), "acceso": acceso}])
+    g = j["pruebas"][0]["grupos"][0]
+    assert (g["hora"], g["horario"]) == ("10:00", {})
+    assert j["pruebas"][0]["hora"] == "10:00" and informe["sustituidas"][0]["despues"] == "10:00"
+    assert informe["incompletos"][0]["faltan"] == ["acceso"]
+
+
 def test_acceso_igual_al_inicio_se_acepta():
     j = jornada_jabalina(("Grupo A", "10:00"))
     asignar(j, [fila_acceso("Grupo A", "10:00", "10:00")])
-    assert j["pruebas"][0]["grupos"][0]["horario"] == {"acceso": "10:00"}
+    assert j["pruebas"][0]["grupos"][0]["horario"] == {"camara": "10:00"}
 
 
 def test_la_tabla_de_cuatro_horas_no_cambia_ninguna_hora():
@@ -353,7 +445,7 @@ def test_sustitucion_leida_de_un_pdf_en_un_grupo_del_club_propio():
     j["pruebas"][0]["grupos"][0]["atletas"] = [{"club": "Atletismo Moralzarzal"}]
     pdf = pdf_horarios([[bloque("dos", [fila("Grupo A", dos("09:30", "10:00"), [JABALINA])])]])
     informe = asignar(j, leer_pdf(pdf), Club(["Atletismo Moralzarzal"]))
-    assert j["pruebas"][0]["grupos"][0]["horario"] == {"acceso": "09:30"}
+    assert j["pruebas"][0]["grupos"][0]["horario"] == {"camara": "09:30"}
     assert informe["sustituidas"][0]["propio"] is True
 
 
@@ -364,16 +456,21 @@ def test_informe_14042_33_de_33():
     informe = asignar(j, leer_pdf(pdf_real("horarios_14042.pdf")))
     assert (informe["total"], informe["identificados"]) == (33, 33)
     assert informe["sin_identificar"] == [] and informe["filas_sin_grupo"] == []
+    assert informe["incompletos"] == [] and informe["columnas_ausentes"] == []
 
 
-def test_informe_14038_solo_el_grupo_ambiguo_queda_fuera():
+def test_informe_14038_el_grupo_ambiguo_queda_sin_calentamiento():
     j = jornada_de("horarios_14038_grupos.json")
     informe = asignar(j, leer_pdf(pdf_real("horarios_14038.pdf")))
-    assert (informe["total"], informe["identificados"]) == (115, 113)
-    assert {(s["prueba"], s["grupo"]) for s in informe["sin_identificar"]} == {
+    assert (informe["total"], informe["identificados"]) == (115, 115)
+    assert {(s["prueba"], s["grupo"]) for s in informe["incompletos"]} == {
         ("Longitud Sub 12 Femenino", "Grupo F"), ("Longitud Sub 12 Masculino", "Grupo F")}
-    assert all("varios valores (11:00, 10:00)" in s["motivo"] for s in informe["sin_identificar"])
-    assert informe["filas_sin_grupo"] == []
+    assert all(s["faltan"] == ["calentamiento"] and "varios valores (11:00, 10:00)" in s["motivo"]
+               for s in informe["incompletos"])
+    assert informe["sin_identificar"] == [] and informe["filas_sin_grupo"] == []
+    ambiguo = next(p for p in j["pruebas"] if p["descripcion"] == "Longitud Sub 12 Femenino")
+    grupo_f = next(g for g in ambiguo["grupos"] if g["nombre"] == "Grupo F")
+    assert grupo_f["horario"] == {"camara": "10:05", "pista": "10:10"}
 
 
 def test_informe_marca_los_grupos_del_club_propio():
@@ -382,6 +479,6 @@ def test_informe_marca_los_grupos_del_club_propio():
     grupo_f = next(g for g in ambiguo["grupos"] if g["nombre"] == "Grupo F")
     grupo_f["atletas"] = [{"club": "Atletismo Moralzarzal"}]
     informe = asignar(j, leer_pdf(pdf_real("horarios_14038.pdf")), Club(["Atletismo Moralzarzal"]))
-    propios = {(s["prueba"], s["grupo"]): s["propio"] for s in informe["sin_identificar"]}
+    propios = {(s["prueba"], s["grupo"]): s["propio"] for s in informe["incompletos"]}
     assert propios == {("Longitud Sub 12 Femenino", "Grupo F"): True,
                        ("Longitud Sub 12 Masculino", "Grupo F"): False}

@@ -135,32 +135,31 @@ def texto_mi(atleta):
 MARCA_SIN_HORARIOS = "Horarios específicos no disponibles"
 AVISO_ERROR_HORARIOS = "Error conectando con la Federación, recomendada verificación manual"
 ETIQUETAS_HORARIO = (("calentamiento", "Calentamiento"), ("camara", "Cámara"), ("pista", "Pista"))
-ETIQUETAS_ACCESO = (("acceso", "Acceso"),)
 
 
 def horas_horario(entrada):
     """[(etiqueta, hora, destacada)] de las horas del grupo, o None si no hay horario.
 
-    Calentamiento, Cámara y Pista, o Acceso (según la forma del horario), y siempre Inicio al final.
+    Las que tenga de Calentamiento, Cámara y Pista, y siempre Inicio al final. Un horario vacío es un
+    grupo cuya única hora es el inicio.
     """
     h = entrada.get("horario")
     inicio = entrada.get("hora_grupo") or entrada.get("hora")
-    if not h or not inicio:
+    if h is None or not inicio:
         return None
-    etiquetas = ETIQUETAS_ACCESO if "acceso" in h else ETIQUETAS_HORARIO
-    return [(etq, h[clave], False) for clave, etq in etiquetas] + [("Inicio", inicio, True)]
+    return [(etq, h[clave], False) for clave, etq in ETIQUETAS_HORARIO if clave in h] + [("Inicio", inicio, True)]
 
 
 def texto_horarios(entrada):
-    """«Calentamiento 15:24 - Cámara 15:54 - Pista 15:59 - Inicio 16:04» o «Acceso 09:30 - Inicio 10:00»;
-    vacío si no hay horario."""
+    """«Calentamiento 15:24 - Cámara 15:54 - Pista 15:59 - Inicio 16:04», con las horas que haya; vacío
+    si no hay horario."""
     horas = horas_horario(entrada)
     return " - ".join(f"{etq} {hora}" for etq, hora, _ in horas) if horas else ""
 
 
 def marca_horarios(contenido, entrada):
     """«Horarios específicos no disponibles» si se leyó el PDF pero este grupo no tiene horarios."""
-    return MARCA_SIN_HORARIOS if contenido.get("horarios") == "ok" and not entrada.get("horario") else ""
+    return MARCA_SIN_HORARIOS if contenido.get("horarios") == "ok" and entrada.get("horario") is None else ""
 
 
 def aviso_error_horarios(contenido):
@@ -192,7 +191,7 @@ def contenido_aviso(jornada, suscripcion):
                 "grupo": g["nombre"],
                 "hora_grupo": g["hora"],
                 # Solo con horario: sin la clave, el contenido de antes de existir los horarios no cambia de huella.
-                **({"horario": horario_publico(g["horario"])} if g.get("horario") else {}),
+                **({"horario": horario_publico(g["horario"])} if g.get("horario") is not None else {}),
                 "atletas": [{"nombre": a["nombre"], "dorsal": a["dorsal"], "categoria": a["categoria"],
                              "mi": a.get("mi", ""), "calle": a.get("calle", ""), "orden": a.get("orden", "")}
                             for a in sorted(atletas, key=_orden_salida)],

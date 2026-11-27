@@ -60,12 +60,11 @@ main .wrap{padding-block:14px 40px;display:grid;gap:12px}
 .ev-meta{font-size:13px;color:var(--muted)}
 .grp{display:inline-block;font:700 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--track);background:var(--track-soft);border-radius:4px;padding:1px 6px;margin-right:6px}
 
-/* Horarios del grupo: tira de cuatro horas, o de dos (inicio resaltado), y marcas ámbar de lo no disponible */
-.sched{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);background:var(--bg)}
-.sched.dos{grid-template-columns:repeat(2,minmax(0,1fr))}
-.sched>div{padding:7px 4px 6px;text-align:center;border-left:1px solid var(--line);min-width:0}
+/* Horarios del grupo: tira con una columna por hora (inicio resaltado) y marcas ámbar de lo no disponible */
+.sched{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-bottom:1px solid var(--line);background:var(--bg)}
+.sched>div{padding:7px 2px 6px;text-align:center;border-left:1px solid var(--line);min-width:0}
 .sched>div:first-child{border-left:0}
-.sched .l{display:block;font-size:10.5px;letter-spacing:.02em;color:var(--muted);white-space:nowrap}
+.sched .l{display:block;font-size:10px;color:var(--muted);white-space:nowrap}
 .sched .t{display:block;font-family:var(--display);font-weight:700;font-size:19px;line-height:1.15;font-variant-numeric:tabular-nums}
 .sched .go .l,.sched .go .t{color:var(--accent)}
 .nodisp{display:flex;gap:8px;align-items:center;padding:8px 14px;font-size:13px;color:var(--warn);background:var(--warn-soft);border-bottom:1px solid var(--line)}
@@ -114,5 +113,5 @@ ul.evs .time{font-size:22px}
 mark{background:var(--accent-soft);color:inherit;border-radius:2px}
 
 @media (max-width:380px){.row2{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:340px){.sched{grid-template-columns:repeat(2,minmax(0,1fr))}.sched>div:nth-child(3){border-left:0}.sched>div:nth-child(n+3){border-top:1px solid var(--line)}}
+@media (max-width:340px){.sched.cuatro{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}.sched.cuatro>div:nth-child(3){border-left:0}.sched.cuatro>div:nth-child(n+3){border-top:1px solid var(--line)}}
 @media (prefers-reduced-motion:no-preference){.card,.empty{animation:in .18s ease-out}@keyframes in{from{transform:translateY(4px)}to{transform:none}}}
