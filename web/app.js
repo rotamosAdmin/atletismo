@@ -236,7 +236,7 @@
       <section class="card">
         <div class="card-h"><div class="time">${esc(G.g.hora || G.p.hora)}</div>
           <div class="ev"><div class="ev-name">${esc(G.p.descripcion)}</div>
-          <div class="ev-meta"><span class="grp">${esc(G.g.nombre)} - ${esc(G.g.hora || G.p.hora)}</span>${G.g.hora && G.g.hora !== G.p.hora ? 'Inicio prueba: ' + esc(G.p.hora) : ''}</div></div></div>
+          <div class="ev-meta"><span class="grp">${esc(G.g.nombre)} - ${esc(G.g.hora || G.p.hora)}</span>${G.g.hora && G.g.hora !== G.p.hora ? 'Inicio prueba general: ' + esc(G.p.hora) : ''}</div></div></div>
         ${htmlHorario(G.g, G.p)}
         <ul class="ath">${G.filas.slice().sort((x, y) => ordenNum(x.a) - ordenNum(y.a)).map(f => `
           <li><span class="bib">${esc(f.a.dorsal)}</span>

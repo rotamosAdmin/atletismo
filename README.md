@@ -140,7 +140,7 @@ antiguo. Consecuencias:
 2. **Club**: elige un club (por defecto el del club propio). Se listan, ordenadas por hora, las pruebas
    en las que participa, con su grupo o serie y la hora, y solo los atletas de ese club: dorsal,
    nombre, categoría, orden o calle y MI. Si el grupo empieza a una hora distinta de la de la prueba, se
-   indica «Inicio prueba: X». La cabecera muestra la [hora de los datos](#hora-de-los-datos).
+   indica «Inicio prueba general: X». La cabecera muestra la [hora de los datos](#hora-de-los-datos).
 3. **Buscar atleta**: escribe parte del nombre (da igual acentos y mayúsculas, p. ej. `tono pogaze`) o el
    dorsal exacto (`144`). Busca en todos los clubes publicados (con `"alcance": "club"`, solo el propio).
 4. **Por hora / Por atleta**: la vista por atleta junta todas las pruebas de cada atleta, ordenadas por hora.
@@ -333,7 +333,7 @@ de nombre parecido, para detectar variantes del nombre que falten (p. ej. `A. Mo
 Por prueba en la que compite el club, ordenadas por hora: hora de la prueba, descripción, grupo con su
 hora, y los atletas **del club** con dorsal, nombre, categoría, calle u orden de salida y MI (o
 «Sin MI»), ordenados por calle u orden como en la web. Si el grupo empieza a una hora distinta de la de la
-prueba, se indica «Inicio prueba: X» (también en la vista por hora de la web). Con los horarios leídos del PDF
+prueba, se indica «Inicio prueba general: X» (también en la vista por hora de la web). Con los horarios leídos del PDF
 de la FAM, bajo cada grupo van las horas que haya de calentamiento, cámara, pista e inicio (ver
 [Horarios](#horarios-de-calentamiento-cámara-y-pista)). La primera página del PDF y el cuerpo del correo
 llevan además la [hora de los datos](#hora-de-los-datos).

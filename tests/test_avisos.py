@@ -13,7 +13,8 @@ from fam import avisos, correo
 from fam.aviso_pdf import generar_pdf, latin1
 from fam.avisos import (
     AvisosNoValidos, Suscripcion, cargar_avisos, contenido_aviso, cuerpo_html, cuerpo_texto, leer_registro,
-    escribir_registro, nota_hora_prueba, resumen, seleccionar, texto_hora_datos, texto_mi, texto_posicion,
+    escribir_registro, hora_destacada, nota_hora_prueba, resumen, seleccionar, texto_hora_datos, texto_mi,
+    texto_posicion,
 )
 from fam.club import Club
 from fam.lector import extraer_jornada
@@ -175,7 +176,7 @@ def test_contenido_de_un_club(j14036):
             "mi": "2.95", "calle": "", "orden": "9"} in prueba["atletas"]
 
 
-def test_pruebas_ordenadas_por_hora_de_prueba_y_luego_de_grupo(j14036):
+def test_pruebas_con_la_misma_hora_de_grupo_por_hora_de_prueba(j14036):
     base = j14036["pruebas"][0]
     tarde = copy.deepcopy(base)
     tarde.update(hora="10:15", descripcion="Altura Sub 14 Femenino")
@@ -189,6 +190,61 @@ def test_pruebas_ordenadas_por_hora_de_prueba_y_luego_de_grupo(j14036):
     c = contenido_aviso(j14036, SPRINT)
     assert [(e["hora"], e["descripcion"]) for e in c["pruebas"]] == [
         ("09:30", "Peso"), ("10:15", "Altura Sub 14 Femenino"), ("10:15", "Pértiga")]
+
+
+def _prueba(base, descripcion, hora, hora_grupo, fecha=None):
+    p = copy.deepcopy(base)
+    p.update(descripcion=descripcion, hora=hora)
+    for g in p["grupos"]:
+        g["hora"] = hora_grupo
+        if fecha is not None:
+            g["fecha"] = fecha
+    return p
+
+
+def _orden(jornada, suscripcion=None):
+    return [e["descripcion"] for e in contenido_aviso(jornada, suscripcion or SPRINT)["pruebas"]]
+
+
+def test_hora_destacada_es_la_del_grupo_y_si_no_la_de_la_prueba():
+    assert hora_destacada({"hora": "16:05", "hora_grupo": "16:25"}) == "16:25"
+    assert hora_destacada({"hora": "10:00", "hora_grupo": "10:00"}) == "10:00"
+    assert hora_destacada({"hora": "10:00", "hora_grupo": ""}) == "10:00"
+    assert hora_destacada({"hora": "", "hora_grupo": ""}) == ""
+
+
+def test_serie_tardia_de_una_prueba_temprana_va_detras(j14036):
+    base = j14036["pruebas"][0]
+    j14036["pruebas"] = [_prueba(base, "60 m serie 4", "16:00", "16:40"), _prueba(base, "Peso", "16:20", "16:20")]
+    assert _orden(j14036) == ["Peso", "60 m serie 4"]
+
+
+def test_pruebas_ordenadas_por_la_fecha_del_grupo(j14036):
+    base = j14036["pruebas"][0]
+    j14036["pruebas"] = [_prueba(base, "Domingo", "10:00", "10:00", "29/11/2026"),
+                         _prueba(base, "Sábado", "17:00", "17:00", "28/11/2026")]
+    assert _orden(j14036) == ["Sábado", "Domingo"]
+    # sin fecha en el grupo vale la de la prueba
+    for g in j14036["pruebas"][1]["grupos"]:
+        g["fecha"] = ""
+    j14036["pruebas"][1]["fecha"] = "30/11/2026"
+    assert _orden(j14036) == ["Domingo", "Sábado"]
+
+
+def test_entrada_sin_hora_va_al_final_y_sin_fecha_al_principio(j14036):
+    base = j14036["pruebas"][0]
+    j14036["pruebas"] = [_prueba(base, "Sin hora", "", ""), _prueba(base, "Tarde", "18:00", "18:00")]
+    assert _orden(j14036) == ["Tarde", "Sin hora"]
+    j14036["pruebas"] = [_prueba(base, "Con fecha", "09:00", "09:00", "22/11/2026"),
+                         _prueba(base, "Fecha mal", "18:00", "18:00", "no es fecha")]
+    j14036["pruebas"][1]["fecha"] = ""
+    j14036["fecha"] = ""
+    assert _orden(j14036) == ["Fecha mal", "Con fecha"]
+
+
+def test_orden_sin_claves_nuevas_en_las_entradas(j14036):
+    claves = {"hora", "descripcion", "grupo", "hora_grupo", "atletas"}
+    assert all(set(e) == claves for e in contenido_aviso(j14036, SPRINT)["pruebas"])
 
 
 def test_contenido_sin_resultados_licencias_ni_otros_clubes(j14035):
@@ -259,7 +315,7 @@ def test_texto_de_mi():
 
 
 def test_nota_de_hora_de_la_prueba_solo_si_difiere():
-    assert nota_hora_prueba({"hora": "16:05", "hora_grupo": "16:25"}) == "Inicio prueba: 16:05"
+    assert nota_hora_prueba({"hora": "16:05", "hora_grupo": "16:25"}) == "Inicio prueba general: 16:05"
     assert nota_hora_prueba({"hora": "16:05", "hora_grupo": "16:05"}) == ""
 
 
@@ -324,9 +380,9 @@ def test_pdf_nombre_largo_no_desborda_su_celda(j14036):
 def test_pdf_indica_la_hora_de_la_prueba_si_el_grupo_empieza_despues(j14036):
     j14036["pruebas"][0]["hora"] = "10:05"
     j14036["pruebas"][0]["grupos"][0]["hora"] = "10:25"
-    assert b"Inicio prueba: 10:05" in generar_pdf(contenido_aviso(j14036, SPRINT))
+    assert b"Inicio prueba general: 10:05" in generar_pdf(contenido_aviso(j14036, SPRINT))
     j14036["pruebas"][0]["grupos"][0]["hora"] = "10:05"
-    assert b"Inicio prueba" not in generar_pdf(contenido_aviso(j14036, SPRINT))
+    assert b"Inicio prueba general" not in generar_pdf(contenido_aviso(j14036, SPRINT))
 
 
 def test_pdf_sin_resultados_ni_licencias(j14035):
@@ -336,6 +392,30 @@ def test_pdf_sin_resultados_ni_licencias(j14035):
     assert b"DNS" not in pdf
     assert b"Nomamer Naroba Guponufe" not in pdf  # atleta de otro club en la misma prueba
     assert b"Lorun Sotuzigo Pogaze" in pdf
+
+
+def test_pdf_destaca_la_hora_del_grupo(j14036):
+    j14036["pruebas"][0]["hora"] = "16:05"
+    j14036["pruebas"][0]["grupos"][0]["hora"] = "16:25"
+    pdf = _unido(generar_pdf(contenido_aviso(j14036, SPRINT)))
+    assert b"(16:25  Longitud Sub 10 Masculino)" in pdf
+    assert b"16:05  Longitud" not in pdf
+    assert b"Inicio prueba general: 16:05" in pdf
+
+
+def _separadores(texto):
+    """Líneas sueltas dibujadas (las tablas usan rectángulos): solo los separadores entre pruebas."""
+    return len(re.findall(rb"[\d.]+ [\d.]+ m [\d.]+ [\d.]+ l S", texto))
+
+
+def test_pdf_separa_las_pruebas_con_una_linea(j14036):
+    base = j14036["pruebas"][0]
+    sprint = [a for a in base["grupos"][0]["atletas"] if a["club"] == "A.D. Sprint"]
+    base["grupos"][0]["atletas"] = sprint[:1]  # pruebas cortas: caben varias en una página
+    j14036["pruebas"] = [_prueba(base, f"Prueba {i}", f"10:{i:02d}", f"10:{i:02d}") for i in range(4)]
+    pdf = generar_pdf(contenido_aviso(j14036, SPRINT))
+    assert int(re.search(rb"/Count (\d+)", pdf).group(1)) == 1
+    assert _separadores(pdf) == 3
 
 
 def test_pdf_de_varias_paginas_no_corta_una_prueba(j14036):
@@ -399,11 +479,12 @@ def test_pdf_de_varias_paginas_lleva_pie_en_todas_y_cabecera_desde_la_segunda(j1
 def test_ninguna_prueba_se_parte_entre_paginas(j14036, hora_grupo):
     atletas_por_prueba = len([a for a in _atletas(j14036) if a["club"] == "A.D. Sprint"])
     pdf = _pdf_de_n_pruebas(j14036, 18, hora_grupo)
-    assert hora_grupo is None or pdf.count(b"Inicio prueba") == 18
+    assert hora_grupo is None or pdf.count(b"Inicio prueba general") == 18
     for pagina in _paginas(pdf):
         pruebas = pagina.count(b"Longitud Sub 10 Masculino")
         filas = pagina.count(b"(Sin MI)") + pagina.count(b"(MI ")
         assert pruebas >= 1 and filas == pruebas * atletas_por_prueba
+        assert _separadores(pagina) == pruebas - 1  # la primera prueba de la página no lleva línea
 
 
 # --- 4.1 resumen --------------------------------------------------------------------------------
@@ -432,6 +513,37 @@ def test_resumen_no_cambia_con_la_mi_de_un_atleta_de_otro_club(j14036):
     otra = copy.deepcopy(j14036)
     next(a for a in _atletas(otra) if a["club"] == "A.A. Valdemoro")["mi"] = "9.99"
     assert resumen(contenido_aviso(otra, SPRINT)) == antes
+
+
+def _huella_de_antes(contenido):
+    """La huella con el orden de antes de este cambio (hora de la prueba y luego la del grupo)."""
+    pruebas = sorted(contenido["pruebas"], key=lambda e: (avisos._minutos(e["hora"]),
+                                                          avisos._minutos(e["hora_grupo"]), e["descripcion"]))
+    sin_hora = {k: v for k, v in {**contenido, "pruebas": pruebas}.items() if k != "datos"}
+    return hashlib.sha256(json.dumps(sin_hora, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+@pytest.mark.parametrize("jornada,suscripcion", [("j14036", SPRINT), ("j14036", VALDEMORO)])
+def test_resumen_igual_al_de_antes_si_el_orden_no_cambia(request, jornada, suscripcion):
+    c = contenido_aviso(request.getfixturevalue(jornada), suscripcion)
+    assert c["pruebas"]
+    assert resumen(c) == _huella_de_antes(c)
+
+
+def test_resumen_cambia_si_cambia_el_orden(j14036):
+    base = j14036["pruebas"][0]
+    # serie tardía de una prueba temprana: antes iba primero y ahora va detrás
+    j14036["pruebas"] = [_prueba(base, "Peso", "16:20", "16:20"), _prueba(base, "Altura", "16:00", "16:40")]
+    c = contenido_aviso(j14036, SPRINT)
+    assert [e["descripcion"] for e in c["pruebas"]] == ["Peso", "Altura"]
+    assert resumen(c) != _huella_de_antes(c)
+
+
+def test_resumen_cambia_en_una_jornada_real_con_un_grupo_tardio(j14035):
+    # Longitud empieza a las 10:30 pero el grupo de Moralzarzal a las 12:15: pasa detrás de los 500 m
+    c = contenido_aviso(j14035, MORALZARZAL)
+    assert [e["descripcion"] for e in c["pruebas"]][-1] == "Longitud Sub 10 Femenino"
+    assert resumen(c) != _huella_de_antes(c)
 
 
 def test_resumen_cambia_con_hora_o_atleta(j14036):
@@ -506,8 +618,34 @@ def test_cuerpo_muestra_mi_calle_orden_y_nota_de_hora(j14036):
     for salida in (texto, cuerpo):
         assert "MI 8.86" in salida and "Sin MI" in salida
         assert "Calle 5" in salida and "Orden 3" in salida
-        assert "Inicio prueba: 10:05" in salida
+        assert "Inicio prueba general: 10:05" in salida
     assert f"{sprint[0]['dorsal']} {sprint[0]['nombre']} {sprint[0]['categoria']} Calle 5 MI 8.86" in cuerpo
+
+
+def test_cuerpo_destaca_la_hora_del_grupo(j14036):
+    j14036["pruebas"][0]["hora"] = "16:05"
+    j14036["pruebas"][0]["grupos"][0]["hora"] = "16:25"
+    c = contenido_aviso(j14036, SPRINT)
+    texto, html_ = cuerpo_texto(c), cuerpo_html(c)
+    assert "16:25  Longitud Sub 10 Masculino - Grupo A (16:25) - Inicio prueba general: 16:05" in texto
+    assert "16:05  Longitud" not in texto
+    assert "<b>16:25</b> &nbsp;<b>Longitud Sub 10 Masculino</b>" in html_
+    assert "Inicio prueba general: 16:05" in " ".join(_texto_de_html(html_).split())
+
+
+def test_texto_html_y_pdf_llevan_las_pruebas_en_el_mismo_orden(j14036):
+    base = j14036["pruebas"][0]
+    j14036["pruebas"] = [_prueba(base, "Serie tardia", "16:00", "16:40"), _prueba(base, "Peso", "16:20", "16:20"),
+                         _prueba(base, "Disco", "09:00", "09:00", "23/11/2026")]
+    c = contenido_aviso(j14036, SPRINT)
+    esperado = ["16:20  Peso", "16:40  Serie tardia", "09:00  Disco"]
+    texto = cuerpo_texto(c)
+    visible = " ".join(_texto_de_html(cuerpo_html(c)).split())
+    pdf = _unido(generar_pdf(c))
+    for salida, buscar in ((texto, esperado), (visible, [x.replace("  ", " ") for x in esperado]),
+                           (pdf, [x.encode("latin-1") for x in esperado])):
+        posiciones = [salida.index(x) for x in buscar]
+        assert posiciones == sorted(posiciones)
 
 
 # --- 4.7 cuerpo HTML ----------------------------------------------------------------------------
@@ -525,7 +663,7 @@ def test_html_tiene_lo_mismo_que_el_texto(j14036):
     assert "<b>10:30</b>" in cuerpo and "<b>Longitud Sub 10 Masculino</b>" in cuerpo  # prueba resaltada
     visible = " ".join(_texto_de_html(cuerpo).split())
     for e in c["pruebas"]:
-        assert e["hora"] in visible and e["descripcion"] in visible
+        assert hora_destacada(e) in visible and e["descripcion"] in visible
         assert f"{e['grupo']} · {e['hora_grupo']}" in visible
         for a in e["atletas"]:
             assert f"{a['dorsal']} {a['nombre']} {a['categoria']}" in visible

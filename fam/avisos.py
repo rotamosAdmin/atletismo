@@ -133,6 +133,20 @@ def _minutos(hora):
         return 24 * 60  # sin hora: al final
 
 
+def _clave_fecha(fecha):
+    """(aaaa, mm, dd) de «dd/mm/aaaa»; sin fecha válida, al principio, como en la web."""
+    try:
+        d, m, a = (int(x) for x in str(fecha).split("/"))
+        return (a, m, d)
+    except ValueError:
+        return (0, 0, 0)
+
+
+def hora_destacada(entrada):
+    """La hora que se destaca en cada prueba, como en la web: la del grupo del club o, si no tiene, la de la prueba."""
+    return entrada.get("hora_grupo") or entrada.get("hora") or ""
+
+
 def _dorsal(atleta):
     d = atleta["dorsal"]
     return (0, int(d), atleta["nombre"]) if str(d).isdigit() else (1, 0, atleta["nombre"])
@@ -218,9 +232,9 @@ def aviso_error_horarios(contenido):
 
 
 def nota_hora_prueba(entrada):
-    """«Inicio prueba: X» solo si el grupo empieza a una hora distinta; si no, vacío."""
+    """«Inicio prueba general: X» solo si el grupo empieza a una hora distinta; si no, vacío."""
     hora_grupo = entrada["hora_grupo"]
-    return f"Inicio prueba: {entrada['hora']}" if hora_grupo and hora_grupo != entrada["hora"] else ""
+    return f"Inicio prueba general: {entrada['hora']}" if hora_grupo and hora_grupo != entrada["hora"] else ""
 
 
 def hora_datos_del_club(jornada, suscripcion):
@@ -239,13 +253,14 @@ def contenido_aviso(jornada, suscripcion):
     Se construye campo a campo (sin resultado, puesto, licencia ni nacimiento) para que no pueda
     colarse nada más.
     """
-    entradas = []
+    entradas = []  # (clave de orden, entrada): la fecha solo cuenta para ordenar, no va en el contenido
     for p in jornada["pruebas"]:
         for g in p["grupos"]:
             atletas = [a for a in g["atletas"] if suscripcion.es_del_club(a["club"])]
             if not atletas:
                 continue
-            entradas.append({
+            fecha = g.get("fecha") or p.get("fecha") or jornada.get("fecha")
+            entradas.append(({
                 "hora": p["hora"],
                 "descripcion": p["descripcion"],
                 "grupo": g["nombre"],
@@ -255,8 +270,10 @@ def contenido_aviso(jornada, suscripcion):
                 "atletas": [{"nombre": a["nombre"], "dorsal": a["dorsal"], "categoria": a["categoria"],
                              "mi": a.get("mi", ""), "calle": a.get("calle", ""), "orden": a.get("orden", "")}
                             for a in sorted(atletas, key=_orden_salida)],
-            })
-    entradas.sort(key=lambda e: (_minutos(e["hora"]), _minutos(e["hora_grupo"]), e["descripcion"]))
+            }, _clave_fecha(fecha)))
+    # Como en la web: por fecha y hora del grupo; luego por la hora de la prueba y la descripción.
+    entradas.sort(key=lambda x: (x[1], _minutos(hora_destacada(x[0])), _minutos(x[0]["hora"]), x[0]["descripcion"]))
+    entradas = [e for e, _ in entradas]
     horarios = horarios_publicados(jornada)
     datos = texto_hora_datos(hora_datos_del_club(jornada, suscripcion))
     return {
@@ -345,7 +362,7 @@ def cuerpo_texto(contenido):
         lineas += [f"(!) {aviso_error_horarios(contenido)}", ""]
     for e in contenido["pruebas"]:
         nota = nota_hora_prueba(e)
-        lineas.append(f"{e['hora']}  {e['descripcion']} - {e['grupo']} ({e['hora_grupo']})"
+        lineas.append(f"{hora_destacada(e)}  {e['descripcion']} - {e['grupo']} ({e['hora_grupo']})"
                       + (f" - {nota}" if nota else ""))
         horarios = texto_horarios(e)
         marca = marca_horarios(contenido, e)
@@ -411,7 +428,7 @@ def cuerpo_html(contenido):
         nota = nota_hora_prueba(p)
         partes.append(
             '<div style="margin:0 0 14px;border-left:4px solid #1a5fb4;background:#eef4fb;padding:8px 12px;">'
-            f'<div style="font-size:16px;"><b>{e(p["hora"])}</b> &nbsp;<b>{e(p["descripcion"])}</b></div>'
+            f'<div style="font-size:16px;"><b>{e(hora_destacada(p))}</b> &nbsp;<b>{e(p["descripcion"])}</b></div>'
             f'<div style="font-size:13px;color:#555;margin:2px 0 6px;">{e(p["grupo"])} &middot; {e(p["hora_grupo"])}'
             + (f' &middot; {e(nota)}' if nota else '') + '</div>'
             + _html_horarios(contenido, p) +

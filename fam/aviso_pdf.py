@@ -5,12 +5,14 @@ import unicodedata
 from fpdf import FPDF
 
 from .avisos import (
-    aviso_error_horarios, marca_horarios, nota_hora_prueba, texto_horarios, texto_mi, texto_posicion,
+    aviso_error_horarios, hora_destacada, marca_horarios, nota_hora_prueba, texto_horarios, texto_mi,
+    texto_posicion,
 )
 
 # dorsal, atleta, categoría, calle/orden, MI (suman 180 mm: A4 con márgenes de 15 mm)
 ANCHOS = (16, 72, 18, 38, 36)
 ALTO_FILA = 7
+ALTO_SEPARADOR = 4  # línea entre pruebas y hueco por debajo (el de encima es el que deja cada prueba)
 
 
 def latin1(texto):
@@ -41,11 +43,23 @@ def _ajustar(pdf, texto, ancho):
     return texto
 
 
-def _alto_bloque(contenido, entrada):
+def _alto_bloque(contenido, entrada, separador=False):
     lineas_titulo = 2 + (1 if nota_hora_prueba(entrada) else 0)  # prueba, grupo y nota de hora
     if texto_horarios(entrada) or marca_horarios(contenido, entrada):
         lineas_titulo += 1  # horarios del grupo o marca de «no disponibles»
-    return ALTO_FILA * (lineas_titulo + 1 + len(entrada["atletas"])) + 4  # + cabecera, filas y hueco
+    alto = ALTO_FILA * (lineas_titulo + 1 + len(entrada["atletas"])) + 4  # + cabecera, filas y hueco
+    return alto + (ALTO_SEPARADOR if separador else 0)
+
+
+def _separador(pdf):
+    """Línea gris fina a todo el ancho: separa una prueba de la anterior, también en blanco y negro."""
+    y = pdf.get_y()
+    pdf.set_draw_color(150, 150, 150)
+    pdf.set_line_width(0.3)
+    pdf.line(pdf.l_margin, y, pdf.l_margin + pdf.epw, y)
+    pdf.set_draw_color(0, 0, 0)
+    pdf.set_line_width(0.2)
+    pdf.ln(ALTO_SEPARADOR)
 
 
 def _marca(pdf, texto, borde=0.2):
@@ -118,11 +132,17 @@ def generar_pdf(contenido):
         _marca(pdf, aviso_error_horarios(contenido), borde=0.5)
     pdf.ln(4)
 
+    pagina_anterior = None  # página de la prueba anterior
     for entrada in contenido["pruebas"]:
-        if pdf.will_page_break(_alto_bloque(contenido, entrada)):
+        separador = pagina_anterior == pdf.page_no()
+        if pdf.will_page_break(_alto_bloque(contenido, entrada, separador)):
             pdf.add_page()  # una prueba nunca se corta entre dos páginas
+            separador = False  # la primera prueba de la página no lleva línea
+        if separador:
+            _separador(pdf)
+        pagina_anterior = pdf.page_no()
         pdf.set_font("Helvetica", "B", 13)
-        pdf.cell(0, ALTO_FILA, latin1(f"{entrada['hora']}  {entrada['descripcion']}"),
+        pdf.cell(0, ALTO_FILA, latin1(f"{hora_destacada(entrada)}  {entrada['descripcion']}"),
                  new_x="LMARGIN", new_y="NEXT")
         pdf.set_font("Helvetica", "", 11)
         pdf.cell(0, ALTO_FILA, latin1(f"{entrada['grupo']} - {entrada['hora_grupo']}"),
