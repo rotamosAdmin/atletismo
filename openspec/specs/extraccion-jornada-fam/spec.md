@@ -222,7 +222,7 @@ La ejecución MUST indicar cuántos grupos de la jornada han recibido horarios s
 - **THEN** la ejecución avisa de que la tabla no tiene la columna de pista
 
 ### Requirement: Tolerancia a fallos del PDF de horarios
-Si el PDF no se puede descargar o no contiene ninguna tabla con las columnas «Inicio», «Prueba» y la de grupo o serie, el sistema MUST publicar igualmente la jornada sin horarios, dejar constancia en los datos de la jornada de que no se han podido leer e informarlo en la ejecución. Si el índice no enlaza ningún PDF, la jornada MUST publicarse sin horarios y sin esa constancia.
+Si el PDF no se puede descargar o no contiene ninguna tabla con las columnas «Inicio», «Prueba» y la de grupo o serie, el sistema MUST publicar igualmente la jornada sin horarios, dejar constancia en los datos de la jornada de que no se han podido leer e informarlo en la ejecución. Si el índice no enlaza ningún PDF, la jornada MUST publicarse sin horarios y con esa misma constancia.
 
 #### Scenario: Descarga fallida
 - **WHEN** el PDF enlazado responde con un error 404
@@ -238,7 +238,7 @@ Si el PDF no se puede descargar o no contiene ninguna tabla con las columnas «I
 
 #### Scenario: Jornada sin PDF enlazado
 - **WHEN** el índice de la jornada no contiene el enlace «Reglamento y horario»
-- **THEN** la jornada se publica sin horarios y sus datos no indican ningún error
+- **THEN** la jornada se publica sin horarios, sus datos indican que no se han podido leer y la ejecución informa de que no hay enlace
 
 ### Requirement: Fecha según la convocatoria
 Cuando la convocatoria («Reglamento y horario») indique en su primera página un único día («DÍA: dd/mm/aaaa»), el sistema MUST usar esa fecha como la de la jornada, sus pruebas y sus grupos, aunque las páginas de la FAM publiquen otra. Si la convocatoria no indica un único día, MUST usar las fechas de las páginas.
@@ -330,3 +330,18 @@ Una hora cuya celda esté vacía o tenga varios valores MUST omitirse, sin elegi
 #### Scenario: Ninguna hora legible
 - **WHEN** todas las celdas de hora de un grupo están vacías o tienen varios valores
 - **THEN** ese grupo queda sin horarios
+
+### Requirement: Hora de los datos publicados
+La hora de los datos de una jornada MUST ser la de la extracción que cambió por última vez sus datos publicados. Si una extracción obtiene los mismos datos que los guardados, MUST conservar la hora anterior.
+
+#### Scenario: Relanzar sin cambios
+- **WHEN** se publica a las 18:00 una jornada guardada a las 16:45 y la FAM no ha cambiado nada
+- **THEN** la jornada conserva las 16:45 y la publicación termina sin commit, indicando que no hay cambios
+
+#### Scenario: Relanzar con cambios
+- **WHEN** se publica a las 18:00 una jornada guardada a las 16:45 y un atleta publicado ha cambiado de calle
+- **THEN** la hora de los datos pasa a ser las 18:00
+
+#### Scenario: Cambia solo la presentación
+- **WHEN** se publica sin cambios en los datos después de modificar el código de la web
+- **THEN** se actualiza el fichero compartible y la hora de los datos se conserva

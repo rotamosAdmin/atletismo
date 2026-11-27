@@ -216,7 +216,7 @@ Cuando un grupo tenga horarios, la web MUST mostrar junto a él las que tenga de
 - **THEN** las horas y sus etiquetas se leen completas, sin desplazamiento horizontal
 
 ### Requirement: Horarios no disponibles
-Cuando un grupo no tenga ninguna hora porque no se ha podido identificar ninguna con fiabilidad, la web MUST mostrar en su lugar «Horarios específicos no disponibles», con un aspecto que lo distinga del resto de la tarjeta. Un grupo con alguna hora MUST NOT mostrar esa marca. Cuando no se haya podido leer el PDF de la FAM, MUST mostrar al inicio de la lista «Error conectando con la Federación, recomendada verificación manual», sin repetir la marca en cada grupo.
+Cuando un grupo no tenga ninguna hora porque no se ha podido identificar ninguna con fiabilidad, la web MUST mostrar en su lugar «Horarios específicos no disponibles», con un aspecto que lo distinga del resto de la tarjeta. Un grupo con alguna hora MUST NOT mostrar esa marca. Cuando no se haya podido leer el PDF de la FAM o la jornada no enlace ninguno, MUST mostrar al inicio de la lista «Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior», sin repetir la marca en cada grupo.
 
 #### Scenario: Un grupo sin identificar
 - **WHEN** una jornada tiene horarios para todos sus grupos salvo uno que no figura en el PDF
@@ -228,11 +228,11 @@ Cuando un grupo no tenga ninguna hora porque no se ha podido identificar ninguna
 
 #### Scenario: PDF de la FAM no legible
 - **WHEN** los datos de la jornada indican que no se han podido leer los horarios
-- **THEN** la web muestra «Error conectando con la Federación, recomendada verificación manual» al inicio de la lista, y ningún grupo muestra la marca de horarios no disponibles
+- **THEN** la web muestra «Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior» al inicio de la lista, y ningún grupo muestra la marca de horarios no disponibles
 
 #### Scenario: Jornada sin PDF publicado
 - **WHEN** la FAM no ha publicado el PDF de la jornada
-- **THEN** los grupos se muestran sin horarios y sin ninguna marca ni aviso
+- **THEN** los grupos se muestran sin horarios ni marca por grupo, con el mismo mensaje al inicio de la lista
 
 #### Scenario: Legibilidad de las marcas
 - **WHEN** se muestra cualquiera de las dos marcas, en modo claro u oscuro
@@ -248,3 +248,25 @@ Con conexión, la web MUST usar la versión publicada en ese momento, también e
 #### Scenario: Red que no responde
 - **WHEN** alguien que ya la había abierto entra con una red que no responde
 - **THEN** la web aparece con la copia guardada tras unos segundos
+
+### Requirement: Hora de los datos visible
+La web y el fichero compartible MUST mostrar en la cabecera de la jornada «Datos del <día> <mes abreviado>, <hh:mm>» con la hora de los datos, en hora de Madrid.
+
+#### Scenario: Cabecera
+- **WHEN** se abre una jornada en lista de salida con datos del 26/11/2026 a las 15:45 UTC
+- **THEN** la cabecera muestra «Lista de salida · Datos del 26 nov, 16:45»
+
+#### Scenario: Dispositivo en otra zona horaria
+- **WHEN** esa jornada se abre en un dispositivo configurado en otra zona horaria
+- **THEN** la cabecera sigue mostrando las 16:45
+
+### Requirement: Texto del inicio de la prueba
+Cuando un grupo empiece a una hora distinta de la de su prueba, la web MUST indicarlo en la vista por hora como «Inicio prueba: <hora de la prueba>».
+
+#### Scenario: Grupo que empieza más tarde
+- **WHEN** la prueba empieza a las 16:05 y el grupo a las 16:25
+- **THEN** la tarjeta del grupo muestra «Inicio prueba: 16:05»
+
+#### Scenario: Misma hora
+- **WHEN** el grupo empieza a la hora de la prueba
+- **THEN** no se muestra «Inicio prueba»

@@ -85,7 +85,7 @@ El sistema MUST enviar un correo independiente por club, con un PDF que contenga
 - **THEN** cada uno recibe su propio correo con su propio PDF, y ninguno ve la dirección del otro
 
 ### Requirement: Un solo aviso por jornada y club
-El sistema MUST NOT reenviar el aviso a un club si el contenido de su PDF no ha cambiado desde el último envío para esa jornada, y MUST volver a enviarlo si ha cambiado la fecha de la jornada o alguna hora, horario de calentamiento, cámara o pista, prueba, atleta, calle, orden o MI del club, o si el aviso pasa a llevar o a dejar de llevar el error de lectura de horarios.
+El sistema MUST NOT reenviar el aviso a un club si el contenido de su PDF no ha cambiado desde el último envío para esa jornada, y MUST volver a enviarlo si ha cambiado la fecha de la jornada o alguna hora, horario de calentamiento, cámara o pista, prueba, atleta, calle, orden o MI del club, o si el aviso pasa a llevar o a dejar de llevar el error de lectura de horarios, o cambia su texto.
 
 #### Scenario: Relanzar con resultados
 - **WHEN** se ha enviado el aviso de una jornada y se vuelve a publicar la misma jornada con resultados
@@ -113,15 +113,27 @@ El sistema MUST NOT reenviar el aviso a un club si el contenido de su PDF no ha 
 
 #### Scenario: Primer aviso con el PDF no legible
 - **WHEN** no se ha enviado ningún aviso de la jornada y el PDF de la FAM no se puede leer
-- **THEN** el club recibe el aviso con «Error conectando con la Federación, recomendada verificación manual»
+- **THEN** el club recibe el aviso con «Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior»
 
 #### Scenario: Fallo posterior del PDF
 - **WHEN** se ha enviado el aviso con horarios y, al volver a publicar la jornada, el PDF de la FAM no se puede leer
-- **THEN** el club recibe un nuevo aviso con «Error conectando con la Federación, recomendada verificación manual»
+- **THEN** el club recibe un nuevo aviso con «Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior»
 
 #### Scenario: Mismo error repetido
 - **WHEN** se ha enviado el aviso con el error de lectura de horarios y se vuelve a publicar la jornada con el mismo error
 - **THEN** no se envía ningún correo al club, porque el contenido no ha cambiado
+
+#### Scenario: Del enlace roto a sin enlace
+- **WHEN** se ha enviado el aviso con el error porque el PDF no se podía descargar y, al volver a publicar, la jornada ya no enlaza ningún PDF
+- **THEN** no se envía ningún correo al club, porque el aviso dice lo mismo
+
+#### Scenario: Aviso enviado con el texto anterior
+- **WHEN** se ha enviado el aviso con el texto de error anterior, o sin mensaje porque no había enlace, y se vuelve a publicar la jornada en lista de salida
+- **THEN** el club recibe un nuevo aviso con el texto actual
+
+#### Scenario: Aviso con horarios enviado antes del cambio de texto
+- **WHEN** se ha enviado el aviso con los horarios leídos y se vuelve a publicar la jornada sin cambios
+- **THEN** no se envía ningún correo
 
 #### Scenario: El PDF se recupera tras un error
 - **WHEN** se ha enviado el aviso con el error de lectura de horarios y, al volver a publicar, el PDF se lee bien
@@ -213,7 +225,7 @@ Para cada grupo del club que tenga horarios, el PDF y el cuerpo del correo (en t
 - **THEN** el PDF y las dos versiones del correo llevan las mismas horas en cada grupo
 
 ### Requirement: Horarios no disponibles en el aviso
-Cuando un grupo del club no tenga ninguna hora, el PDF y el correo MUST mostrar en su lugar «Horarios específicos no disponibles». Un grupo con alguna hora MUST NOT llevar esa marca. Cuando no se haya podido leer el PDF de la FAM, MUST mostrar al principio «Error conectando con la Federación, recomendada verificación manual», sin repetir la marca en cada grupo. Ambas marcas MUST distinguirse sin depender solo del color, para que se vean al imprimir en blanco y negro.
+Cuando un grupo del club no tenga ninguna hora, el PDF y el correo MUST mostrar en su lugar «Horarios específicos no disponibles». Un grupo con alguna hora MUST NOT llevar esa marca. Cuando no se haya podido leer el PDF de la FAM o la jornada no enlace ninguno, MUST mostrar al principio «Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior», sin repetir la marca en cada grupo. Ambas marcas MUST distinguirse sin depender solo del color, para que se vean al imprimir en blanco y negro.
 
 #### Scenario: Grupo del club sin identificar
 - **WHEN** el club tiene atletas en un grupo sin ninguna hora y en otros grupos que sí las tienen
@@ -221,7 +233,15 @@ Cuando un grupo del club no tenga ninguna hora, el PDF y el correo MUST mostrar 
 
 #### Scenario: PDF de la FAM no legible
 - **WHEN** se envía el aviso de una jornada cuyos horarios no se han podido leer
-- **THEN** el PDF y el correo llevan al principio «Error conectando con la Federación, recomendada verificación manual», con el resto de datos del aviso y sin la marca por grupo
+- **THEN** el PDF y el correo llevan al principio «Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior», con el resto de datos del aviso y sin la marca por grupo
+
+#### Scenario: Jornada sin PDF enlazado
+- **WHEN** se envía el aviso de una jornada que no enlaza ningún PDF
+- **THEN** el PDF y el correo llevan al principio ese mismo mensaje
+
+#### Scenario: Mensaje completo en el PDF
+- **WHEN** el PDF lleva el mensaje de error
+- **THEN** se lee entero dentro de los márgenes de la página
 
 #### Scenario: Marca legible en blanco y negro
 - **WHEN** se imprime el PDF en blanco y negro
@@ -233,6 +253,10 @@ Cuando no se pueda leer el PDF de horarios de la FAM, el sistema MUST enviar un 
 #### Scenario: PDF no legible
 - **WHEN** se publica una jornada y el PDF de la FAM no se puede leer
 - **THEN** el servicio técnico recibe un correo con la jornada, su enlace, el enlace del PDF, el tipo de error y la indicación de verificar si ha cambiado la integración con la Federación
+
+#### Scenario: Jornada sin PDF enlazado
+- **WHEN** se publica una jornada que no enlaza ningún PDF
+- **THEN** el servicio técnico no recibe ningún correo
 
 #### Scenario: Sin datos de atletas
 - **WHEN** se envía el correo al servicio técnico
@@ -272,3 +296,36 @@ El sistema MUST NOT mostrar ni registrar el valor de ningún campo de `correo.js
 #### Scenario: Fichero de ejemplo
 - **WHEN** se inspecciona `correo.ejemplo.json`
 - **THEN** solo contiene valores ficticios
+
+### Requirement: Hora de los datos en el aviso
+La primera página del PDF y el cuerpo del correo, en texto y en HTML, MUST mostrar «Datos del <día> <mes abreviado>, <hh:mm>» en hora de Madrid, correspondiente a los datos que lleva el aviso.
+
+#### Scenario: Mismo texto en los tres
+- **WHEN** se genera el aviso con datos del 26/11/2026 a las 15:45 UTC
+- **THEN** el PDF, el texto y el HTML muestran «Datos del 26 nov, 16:45», igual que la web
+
+#### Scenario: Club cuyos atletas no se publican
+- **WHEN** solo se publica el club propio y se avisa a otro club
+- **THEN** su aviso lleva la hora de la extracción de la que salen sus datos
+
+### Requirement: La hora de los datos no reenvía avisos
+Un cambio solo en la hora de los datos MUST NOT considerarse un cambio del aviso.
+
+#### Scenario: Solo cambia la hora
+- **WHEN** se ha enviado un aviso y una publicación posterior solo difiere en la hora de los datos
+- **THEN** no se envía ningún correo
+
+#### Scenario: Avisos enviados antes de este cambio
+- **WHEN** se vuelve a publicar una jornada avisada antes de que el aviso llevara la hora, sin otros cambios
+- **THEN** no se envía ningún correo
+
+#### Scenario: Reenvío por otro cambio
+- **WHEN** cambia la hora de una prueba del club y se reenvía el aviso
+- **THEN** el nuevo aviso lleva la hora de los datos nuevos
+
+### Requirement: Texto del inicio de la prueba en el aviso
+Cuando un grupo del club empiece a una hora distinta de la de su prueba, el PDF y el correo MUST indicarlo como «Inicio prueba: <hora de la prueba>».
+
+#### Scenario: Grupo que empieza más tarde
+- **WHEN** la prueba empieza a las 16:05 y el grupo del club a las 16:25
+- **THEN** el PDF, el texto y el HTML muestran «Inicio prueba: 16:05» además de la hora del grupo
