@@ -41,7 +41,7 @@
 ## 7. Documentación e integración
 
 - [x] 7.1 Documentar en el README los horarios (de dónde salen, cuándo no se muestran, las dos marcas, que la hora de inicio sigue siendo la de la FAM, la plantilla reconocida, que cambiar el PDF reenvía el aviso y el aviso al servicio técnico con su campo `soporte` en `correo.json`); verificar que el texto coincide con el comportamiento de las tareas 2, 3 y 6; documentar también cómo probar el aviso técnico (forzando un 404 con `--simular-avisos`).
-- [ ] 7.2 Ejecutar `pytest` completo (incluye Node) y verificar que pasa; lanzar `python -m fam <url de 14042> --simular-avisos` y verificar el informe de horarios y el resumen del aviso sin enviar nada; publicar y comprobar en `https://atletismofam.vercel.app` la tira, la marca de un grupo sin identificar y, con `--sin-avisos`, que el aviso no se envía.
+- [x] 7.2 Ejecutar `pytest` completo (incluye Node) y verificar que pasa; lanzar `python -m fam <url de 14042> --simular-avisos` y verificar el informe de horarios y el resumen del aviso sin enviar nada; publicar y comprobar en `https://atletismofam.vercel.app` la tira, la marca de un grupo sin identificar y, con `--sin-avisos`, que el aviso no se envía.
 
 ## Workflow follow-up
 
