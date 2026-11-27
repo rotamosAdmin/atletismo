@@ -48,6 +48,11 @@ la web en un par de minutos (solo despliega si el commit cambia `web/`).
 Se puede lanzar las veces que haga falta: la víspera (lista de salida) y otra vez al terminar
 (resultados). Cada ejecución sustituye los datos anteriores de esa jornada.
 
+**Relanzar sin cambios** no genera commit: si los datos publicados son los mismos que los guardados, la
+jornada conserva su [hora de los datos](#hora-de-los-datos), los ficheros salen idénticos y la salida indica
+`Publicar: sin cambios, no se hace commit.` Si solo ha cambiado el código de la web, se actualiza el fichero
+compartible y la hora se conserva.
+
 Si existe `avisos.json`, después de publicar se envían los avisos por correo a los clubes suscritos
 (ver [Aviso por correo a los clubes](#aviso-por-correo-a-los-clubes)). Opciones:
 
@@ -81,6 +86,18 @@ python -m http.server 8000 --directory web
 ```
 
 Tests: `python -m pytest` (incluye los tests de la lógica de la web si está instalado Node.js).
+
+### Hora de los datos
+
+Es la de la última extracción que cambió los datos publicados de la jornada (no la de la última
+comprobación). Se guarda en `extraido_en` (en UTC), en el JSON de la jornada y en el índice.
+
+Se muestra como **«Datos del 26 nov, 16:45»**, en hora de Madrid (sea cual sea la zona del dispositivo), en
+la cabecera de la web y del fichero compartible, en el cuerpo del correo (texto y HTML) y en la primera
+página del PDF. Un cambio solo de la hora no reenvía ningún aviso. A un club cuyos atletas no se publican
+(otro club con `"alcance": "club"`) le llega la hora de la extracción de la que salen sus datos. La hora del
+correo puede ser anterior a la de la web si después cambia algo que el aviso no lleva (p. ej. resultados).
+Para componerla en Python se necesita `tzdata` (está en `requirements.txt`).
 
 ## Retención de datos: solo la última semana
 
@@ -120,7 +137,8 @@ antiguo. Consecuencias:
 1. **Jornada**: el desplegable muestra las jornadas extraídas, la más reciente primero.
 2. **Club**: elige un club (por defecto el del club propio). Se listan, ordenadas por hora, las pruebas
    en las que participa, con su grupo o serie y la hora, y solo los atletas de ese club: dorsal,
-   nombre, categoría, orden o calle y MI.
+   nombre, categoría, orden o calle y MI. Si el grupo empieza a una hora distinta de la de la prueba, se
+   indica «Inicio prueba: X». La cabecera muestra la [hora de los datos](#hora-de-los-datos).
 3. **Buscar atleta**: escribe parte del nombre (da igual acentos y mayúsculas, p. ej. `tono pogaze`) o el
    dorsal exacto (`144`). Busca en todos los clubes publicados (con `"alcance": "club"`, solo el propio).
 4. **Por hora / Por atleta**: la vista por atleta junta todas las pruebas de cada atleta, ordenadas por hora.
@@ -304,9 +322,10 @@ de nombre parecido, para detectar variantes del nombre que falten (p. ej. `A. Mo
 Por prueba en la que compite el club, ordenadas por hora: hora de la prueba, descripción, grupo con su
 hora, y los atletas **del club** con dorsal, nombre, categoría, calle u orden de salida y MI (o
 «Sin MI»), ordenados por calle u orden como en la web. Si el grupo empieza a una hora distinta de la de la
-prueba, se indica «la prueba empieza a las X». Con los horarios leídos del PDF de la FAM, bajo cada grupo van las
-horas que haya de calentamiento, cámara, pista e inicio (ver
-[Horarios](#horarios-de-calentamiento-cámara-y-pista)).
+prueba, se indica «Inicio prueba: X» (también en la vista por hora de la web). Con los horarios leídos del PDF
+de la FAM, bajo cada grupo van las horas que haya de calentamiento, cámara, pista e inicio (ver
+[Horarios](#horarios-de-calentamiento-cámara-y-pista)). La primera página del PDF y el cuerpo del correo
+llevan además la [hora de los datos](#hora-de-los-datos).
 No lleva resultados, puestos, licencias, fechas de
 nacimiento ni atletas de otros clubes. El PDF lleva en el pie «Página X de N» en todas las páginas y, a
 partir de la segunda, una cabecera con la jornada, la fecha y el club. El cuerpo del correo contiene exactamente lo mismo, en dos versiones dentro
@@ -322,10 +341,10 @@ plano, que es la que muestra un cliente de correo sin HTML:
 ### Cuándo se envía
 
 - Solo con la jornada en **Lista de salida**; en curso o finalizada no se envía nada.
-- Una vez por jornada y club: al relanzar (p. ej. con resultados) no se reenvía si el PDF no cambia. Si
-  cambia la fecha, una hora, un horario de calentamiento, cámara o pista, una prueba, los atletas del club, o la
-  calle, el orden o la MI de alguno, o el aviso pasa a llevar (o a dejar de llevar) el error de lectura de
-  horarios, se envía de nuevo.
+- Una vez por jornada y club: al relanzar (p. ej. con resultados) no se reenvía si el PDF no cambia (la
+  [hora de los datos](#hora-de-los-datos) no cuenta). Si cambia la fecha, una hora, un horario de
+  calentamiento, cámara o pista, una prueba, los atletas del club, o la calle, el orden o la MI de alguno,
+  o el aviso pasa a llevar (o a dejar de llevar) el error de lectura de horarios, se envía de nuevo.
 - Lo enviado se anota en `.avisos/enviados.json` (local, no versionado). Un envío fallido no se anota y
   se reintenta en la siguiente publicación. Para forzar el reenvío a un club, borra su entrada. Al ser
   local, publicar desde otro ordenador reenvía los avisos de la jornada: por eso, con la publicación

@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import re
 import subprocess
@@ -11,10 +12,11 @@ from fam import avisos, correo
 from fam.aviso_pdf import generar_pdf, latin1
 from fam.avisos import (
     AvisosNoValidos, Suscripcion, cargar_avisos, contenido_aviso, cuerpo_html, cuerpo_texto, leer_registro,
-    escribir_registro, nota_hora_prueba, resumen, seleccionar, texto_mi, texto_posicion,
+    escribir_registro, nota_hora_prueba, resumen, seleccionar, texto_hora_datos, texto_mi, texto_posicion,
 )
+from fam.club import Club
 from fam.lector import extraer_jornada
-from fam.salida import datos_publicos, problemas_privacidad
+from fam.salida import datos_publicos, escribir_jornada, problemas_privacidad
 from conftest import URL_14035, URL_14036, ObtenerFixtures
 
 SPRINT = Suscripcion(["A.D. Sprint"], ["sprint@ejemplo.es", "otro@ejemplo.es"])
@@ -221,8 +223,22 @@ def test_texto_de_mi():
 
 
 def test_nota_de_hora_de_la_prueba_solo_si_difiere():
-    assert nota_hora_prueba({"hora": "16:05", "hora_grupo": "16:25"}) == "la prueba empieza a las 16:05"
+    assert nota_hora_prueba({"hora": "16:05", "hora_grupo": "16:25"}) == "Inicio prueba: 16:05"
     assert nota_hora_prueba({"hora": "16:05", "hora_grupo": "16:05"}) == ""
+
+
+# --- hora de los datos --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("extraido_en,esperado", [
+    ("2026-11-26T15:45:00+00:00", "Datos del 26 nov, 16:45"),   # invierno: UTC+1
+    ("2026-07-04T07:05:00+00:00", "Datos del 4 jul, 09:05"),    # verano: UTC+2
+    ("2026-09-12T10:00:00+00:00", "Datos del 12 sept, 12:00"),
+    ("2026-12-31T23:30:00+00:00", "Datos del 1 ene, 00:30"),    # en Madrid ya es el día siguiente
+    ("2026-06-30T22:00:00+00:00", "Datos del 1 jul, 00:00"),
+    ("", ""), (None, ""), ("ayer", ""),
+])
+def test_texto_de_la_hora_de_los_datos(extraido_en, esperado):
+    assert texto_hora_datos(extraido_en) == esperado
 
 
 # --- 3.3 PDF ------------------------------------------------------------------------------------
@@ -272,9 +288,9 @@ def test_pdf_nombre_largo_no_desborda_su_celda(j14036):
 def test_pdf_indica_la_hora_de_la_prueba_si_el_grupo_empieza_despues(j14036):
     j14036["pruebas"][0]["hora"] = "10:05"
     j14036["pruebas"][0]["grupos"][0]["hora"] = "10:25"
-    assert b"la prueba empieza a las 10:05" in generar_pdf(contenido_aviso(j14036, SPRINT))
+    assert b"Inicio prueba: 10:05" in generar_pdf(contenido_aviso(j14036, SPRINT))
     j14036["pruebas"][0]["grupos"][0]["hora"] = "10:05"
-    assert b"la prueba empieza a las" not in generar_pdf(contenido_aviso(j14036, SPRINT))
+    assert b"Inicio prueba" not in generar_pdf(contenido_aviso(j14036, SPRINT))
 
 
 def test_pdf_sin_resultados_ni_licencias(j14035):
@@ -347,7 +363,7 @@ def test_pdf_de_varias_paginas_lleva_pie_en_todas_y_cabecera_desde_la_segunda(j1
 def test_ninguna_prueba_se_parte_entre_paginas(j14036, hora_grupo):
     atletas_por_prueba = len([a for a in _atletas(j14036) if a["club"] == "A.D. Sprint"])
     pdf = _pdf_de_n_pruebas(j14036, 18, hora_grupo)
-    assert hora_grupo is None or pdf.count(b"la prueba empieza a las") == 18
+    assert hora_grupo is None or pdf.count(b"Inicio prueba") == 18
     for pagina in _paginas(pdf):
         pruebas = pagina.count(b"Longitud Sub 10 Masculino")
         filas = pagina.count(b"(Sin MI)") + pagina.count(b"(MI ")
@@ -454,7 +470,7 @@ def test_cuerpo_muestra_mi_calle_orden_y_nota_de_hora(j14036):
     for salida in (texto, cuerpo):
         assert "MI 8.86" in salida and "Sin MI" in salida
         assert "Calle 5" in salida and "Orden 3" in salida
-        assert "la prueba empieza a las 10:05" in salida
+        assert "Inicio prueba: 10:05" in salida
     assert f"{sprint[0]['dorsal']} {sprint[0]['nombre']} {sprint[0]['categoria']} Calle 5 MI 8.86" in cuerpo
 
 
@@ -687,6 +703,105 @@ def test_cambio_de_calle_orden_o_mi_reenvia_solo_al_club_afectado(raiz, j14036, 
     assert res["enviados"] == ["A.A. Valdemoro"] and res["omitidos"] == ["A.D. Sprint"]
     assert [m["To"] for m in enviar.mensajes] == ["valdemoro@ejemplo.es"]
     assert {"calle": "Calle 5", "orden": "Orden 99", "mi": "MI 9.99"}[campo] in         enviar.mensajes[0].get_body(("plain",)).get_content()
+
+
+# --- hora de los datos en el aviso --------------------------------------------------------------
+
+ANTES, DESPUES = "2026-11-26T15:45:00+00:00", "2026-11-26T17:00:00+00:00"
+TEXTO_ANTES, TEXTO_DESPUES = "Datos del 26 nov, 16:45", "Datos del 26 nov, 18:00"
+
+
+def test_el_pdf_el_texto_y_el_html_muestran_la_misma_hora(j14036):
+    j14036["extraido_en"] = ANTES
+    c = contenido_aviso(j14036, SPRINT)
+    assert c["datos"] == TEXTO_ANTES
+    assert TEXTO_ANTES in cuerpo_texto(c).splitlines()
+    assert TEXTO_ANTES in _texto_de_html(cuerpo_html(c))
+    assert TEXTO_ANTES.encode("latin-1") in generar_pdf(c)
+
+
+def test_la_hora_solo_va_en_la_primera_pagina_del_pdf(j14036):
+    j14036["extraido_en"] = ANTES
+    pdf = _pdf_de_n_pruebas(j14036, 18)
+    paginas = _paginas(pdf)
+    assert TEXTO_ANTES.encode() in paginas[0] and pdf.count(TEXTO_ANTES.encode()) == 1
+
+
+def test_sin_hora_valida_no_se_muestra_ninguna_linea(j14036):
+    j14036["extraido_en"] = ""
+    c = contenido_aviso(j14036, SPRINT)
+    assert "datos" not in c
+    for salida in (cuerpo_texto(c), cuerpo_html(c)):
+        assert "Datos del" not in salida
+    assert b"Datos del" not in generar_pdf(c)
+
+
+def test_la_huella_no_cuenta_la_hora_de_los_datos(j14036):
+    c = contenido_aviso(j14036, SPRINT)
+    sin_hora = {k: v for k, v in c.items() if k != "datos"}
+    assert "datos" in c and "datos" not in sin_hora
+    # la huella de un contenido sin hora es la de antes de que el aviso la llevara
+    anterior = hashlib.sha256(json.dumps(sin_hora, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    assert resumen(sin_hora) == anterior == resumen(c) == resumen({**c, "datos": TEXTO_DESPUES})
+
+
+def test_solo_cambia_la_hora_no_se_reenvia(raiz, j14036):
+    j14036["extraido_en"] = ANTES
+    _avisar(j14036, raiz, Enviador())
+    j14036["extraido_en"] = DESPUES
+    enviar = Enviador()
+    res, _, _ = _avisar(j14036, raiz, enviar)
+    assert enviar.mensajes == [] and res["omitidos"] == ["A.D. Sprint", "A.A. Valdemoro"]
+
+
+def test_registro_anterior_a_la_hora_no_reenvia(raiz, j14036):
+    j14036["extraido_en"] = ""  # el contenido de antes no llevaba la hora
+    _avisar(j14036, raiz, Enviador())
+    j14036["extraido_en"] = DESPUES
+    enviar = Enviador()
+    _avisar(j14036, raiz, enviar)
+    assert enviar.mensajes == []
+
+
+def test_el_reenvio_por_otro_cambio_lleva_la_hora_nueva(raiz, j14036):
+    web = raiz / "web"
+    j14036["extraido_en"] = ANTES
+    escribir_jornada(j14036, web)
+    _avisar(j14036, raiz, Enviador())
+    cambiada = copy.deepcopy(j14036)
+    cambiada["extraido_en"] = DESPUES
+    for g in cambiada["pruebas"][0]["grupos"]:
+        g["hora"] = "10:40"
+    escribir_jornada(cambiada, web)
+    enviar = Enviador()
+    _avisar(cambiada, raiz, enviar)
+    assert enviar.mensajes
+    for m in enviar.mensajes:
+        assert TEXTO_DESPUES in m.get_body(("plain",)).get_content()
+
+
+def test_el_aviso_lleva_la_hora_conservada_y_otro_club_la_de_su_extraccion(tmp_path, j14036):
+    solo_sprint = Club(["A.D. Sprint"], "club")
+    primera = copy.deepcopy(j14036)
+    primera["extraido_en"] = ANTES
+    escribir_jornada(primera, tmp_path, solo_sprint)
+    j14036["extraido_en"] = DESPUES
+    escribir_jornada(j14036, tmp_path, solo_sprint)  # sin cambios: la web conserva la hora
+    assert contenido_aviso(j14036, SPRINT)["datos"] == TEXTO_ANTES
+    assert contenido_aviso(j14036, VALDEMORO)["datos"] == TEXTO_DESPUES  # sus atletas no se publican
+    # una suscripción con un nombre que no se publica: parte de sus datos no están en la web
+    ambos = Suscripcion(["A.D. Sprint", "A.A. Valdemoro"], ["a@x.es"])
+    assert contenido_aviso(j14036, ambos)["datos"] == TEXTO_DESPUES
+
+
+def test_con_alcance_todos_cualquier_club_lleva_la_hora_publicada(tmp_path, j14036):
+    primera = copy.deepcopy(j14036)
+    primera["extraido_en"] = ANTES
+    escribir_jornada(primera, tmp_path)
+    j14036["extraido_en"] = DESPUES
+    escribir_jornada(j14036, tmp_path)
+    for club in (SPRINT, VALDEMORO):
+        assert contenido_aviso(j14036, club)["datos"] == TEXTO_ANTES
 
 
 def test_atleta_nuevo_reenvia(raiz, j14036):

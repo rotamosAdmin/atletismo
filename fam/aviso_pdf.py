@@ -100,6 +100,8 @@ def generar_pdf(contenido):
     pdf.set_font("Helvetica", "", 11)
     pdf.cell(0, 6, latin1(f"{contenido['fecha']} - {contenido['lugar']}"), new_x="LMARGIN", new_y="NEXT")
     pdf.cell(0, 6, latin1(f"Club: {contenido['club']}"), new_x="LMARGIN", new_y="NEXT")
+    if contenido.get("datos"):
+        pdf.cell(0, 6, latin1(contenido["datos"]), new_x="LMARGIN", new_y="NEXT")
     if aviso_error_horarios(contenido):
         _marca(pdf, AVISO_ERROR_HORARIOS, borde=0.5)
     pdf.ln(4)

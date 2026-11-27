@@ -9,7 +9,9 @@ import html
 import json
 import re
 import unicodedata
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from . import correo
 from .club import Club
@@ -132,6 +134,20 @@ def texto_mi(atleta):
     return f"MI {mi}" if mi else "Sin MI"
 
 
+# Abreviaturas como las de la web (es-ES), sin depender de la configuración regional del sistema.
+MESES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic")
+
+
+def texto_hora_datos(extraido_en):
+    """«Datos del 26 nov, 16:45», en hora de Madrid e igual que la web; vacío sin una hora válida."""
+    try:
+        momento = datetime.fromisoformat(extraido_en)
+    except (TypeError, ValueError):
+        return ""
+    local = momento.astimezone(ZoneInfo("Europe/Madrid"))
+    return f"Datos del {local.day} {MESES[local.month - 1]}, {local:%H:%M}"
+
+
 MARCA_SIN_HORARIOS = "Horarios específicos no disponibles"
 AVISO_ERROR_HORARIOS = "Error conectando con la Federación, recomendada verificación manual"
 ETIQUETAS_HORARIO = (("calentamiento", "Calentamiento"), ("camara", "Cámara"), ("pista", "Pista"))
@@ -168,9 +184,19 @@ def aviso_error_horarios(contenido):
 
 
 def nota_hora_prueba(entrada):
-    """«la prueba empieza a las X» solo si el grupo empieza a una hora distinta; si no, vacío."""
+    """«Inicio prueba: X» solo si el grupo empieza a una hora distinta; si no, vacío."""
     hora_grupo = entrada["hora_grupo"]
-    return f"la prueba empieza a las {entrada['hora']}" if hora_grupo and hora_grupo != entrada["hora"] else ""
+    return f"Inicio prueba: {entrada['hora']}" if hora_grupo and hora_grupo != entrada["hora"] else ""
+
+
+def hora_datos_del_club(jornada, suscripcion):
+    """La hora de los datos que ve ese club: la publicada (que se conserva si nada cambia) cuando todos sus
+    atletas se publican; si no (otro club con alcance «club»), la de la extracción."""
+    publicado = jornada.get("publicado")
+    clubes = {c for c in clubes_de_la_jornada(jornada) if suscripcion.es_del_club(c)}
+    if publicado and clubes <= publicado["clubes"]:
+        return publicado["extraido_en"]
+    return jornada.get("extraido_en")
 
 
 def contenido_aviso(jornada, suscripcion):
@@ -198,11 +224,13 @@ def contenido_aviso(jornada, suscripcion):
             })
     entradas.sort(key=lambda e: (_minutos(e["hora"]), _minutos(e["hora_grupo"]), e["descripcion"]))
     estado_horarios = (jornada.get("horarios") or {}).get("estado")
+    datos = texto_hora_datos(hora_datos_del_club(jornada, suscripcion))
     return {
         "jornada": jornada["nombre"],
         "fecha": jornada["fecha"],
         "lugar": jornada["lugar"],
         "club": suscripcion.nombres[0],
+        **({"datos": datos} if datos else {}),  # no cuenta en la huella (ver resumen)
         # «ok» (PDF leído) o «error»; sin PDF publicado no hay clave.
         **({"horarios": estado_horarios} if estado_horarios in ("ok", "error") else {}),
         "pruebas": entradas,
@@ -212,8 +240,10 @@ def contenido_aviso(jornada, suscripcion):
 # --- 4.1 resumen --------------------------------------------------------------------------------
 
 def resumen(contenido):
-    """Huella del contenido del aviso: solo cambia si cambia algo que lleva el PDF."""
-    texto = json.dumps(contenido, sort_keys=True, ensure_ascii=False)
+    """Huella del contenido del aviso: solo cambia si cambia algo que lleva el PDF, sin contar la hora de
+    los datos (por sí sola no reenvía nada)."""
+    sin_hora = {k: v for k, v in contenido.items() if k != "datos"}
+    texto = json.dumps(sin_hora, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()
 
 
@@ -252,6 +282,7 @@ def cuerpo_texto(contenido):
         "",
         f"{contenido['jornada']} - {contenido['fecha']} - {contenido['lugar']}",
         f"Club: {contenido['club']}",
+        *([contenido["datos"]] if contenido.get("datos") else []),
         "",
     ]
     if aviso_error_horarios(contenido):
@@ -313,7 +344,8 @@ def cuerpo_html(contenido):
         'Este es un aviso automático con la hora de las pruebas de vuestros atletas.</p>',
         f'<h1 style="margin:0 0 4px;font-size:22px;">{e(contenido["jornada"])}</h1>',
         f'<p style="margin:0 0 4px;font-size:14px;">{e(contenido["fecha"])} &middot; {e(contenido["lugar"])}</p>',
-        f'<p style="margin:0 0 16px;font-size:14px;"><b>Club:</b> {e(contenido["club"])}</p>',
+        f'<p style="margin:0 0 4px;font-size:14px;"><b>Club:</b> {e(contenido["club"])}</p>',
+        f'<p style="margin:0 0 16px;font-size:13px;color:#666;">{e(contenido.get("datos", ""))}</p>',
     ]
     if aviso_error_horarios(contenido):
         partes.append('<div style="margin:0 0 14px;font-size:14px;color:#8a5a00;background:#fbf0d9;'

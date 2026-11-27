@@ -155,8 +155,26 @@ def fecha_de_convocatoria(dir_web, id_jornada):
     return datos.get("fecha") if _fecha(datos.get("fecha")) else None
 
 
+def hora_conservada(publicos, ruta):
+    """La hora de los datos guardados en `ruta` si son los mismos que `publicos` (sin contar la hora);
+    si no, la de `publicos`."""
+    try:
+        anteriores = json.loads(ruta.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return publicos["extraido_en"]
+    if not isinstance(anteriores, dict) or not anteriores.get("extraido_en"):
+        return publicos["extraido_en"]
+    nuevos = json.loads(json.dumps(publicos))  # con los mismos tipos que lo leído
+    hora = anteriores.pop("extraido_en")
+    del nuevos["extraido_en"]
+    return hora if nuevos == anteriores else publicos["extraido_en"]
+
+
 def escribir_jornada(jornada, dir_web, club=None):
     """Escribe web/jornadas/<id>.json y actualiza web/jornadas/index.json.
+
+    Si los datos públicos no han cambiado, conserva la hora de los guardados. Anota en
+    `jornada["publicado"]` la hora publicada y los clubes cuyos atletas se publican (para los avisos).
 
     Devuelve los datos públicos, o None (sin escribir nada) si con el alcance «club» no queda
     ninguna prueba del club en la jornada.
@@ -165,7 +183,13 @@ def escribir_jornada(jornada, dir_web, club=None):
     publicos = datos_publicos(jornada, club)
     if not publicos["pruebas"]:
         return None
-    _escribir_json(dir_jornadas / f"{jornada['id']}.json", publicos)
+    ruta = dir_jornadas / f"{jornada['id']}.json"
+    publicos["extraido_en"] = hora_conservada(publicos, ruta)
+    jornada["publicado"] = {
+        "extraido_en": publicos["extraido_en"],
+        "clubes": {a["club"] for p in publicos["pruebas"] for g in p["grupos"] for a in g["atletas"]},
+    }
+    _escribir_json(ruta, publicos)
 
     ruta_indice = dir_jornadas / "index.json"
     indice = []

@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const L = require('../web/app.js');
 
 test('aNumero convierte tiempos y marcas', () => {
@@ -150,4 +151,35 @@ test('Qué se muestra de los horarios según el estado de la jornada', () => {
   // sin PDF publicado: nada, ni marca ni aviso
   assert.strictEqual(L.horarioDe({}, sin, {}), null);
   assert.strictEqual(L.horarioDe({}, con, {}).tipo, 'horas');
+});
+
+const HORAS_DATOS = [
+  ...Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}-15T10:05:00+00:00`),
+  '2026-11-26T15:45:00+00:00',
+  '2026-12-31T23:30:00+00:00', // en Madrid ya es el año siguiente
+];
+
+test('La hora de los datos coincide con la del correo en los doce meses', () => {
+  const codigo = 'import sys; from fam.avisos import texto_hora_datos; '
+    + 'print(*map(texto_hora_datos, sys.argv[1:]), sep=chr(10))';
+  const python = execFileSync(process.env.PYTHON || 'python', ['-c', codigo, ...HORAS_DATOS],
+    { cwd: path.join(__dirname, '..'), encoding: 'utf8' }).trim().split(/\r?\n/);
+  assert.deepStrictEqual(HORAS_DATOS.map(L.textoHoraDatos), python);
+  assert.strictEqual(L.textoHoraDatos('2026-11-26T15:45:00+00:00'), 'Datos del 26 nov, 16:45');
+  assert.strictEqual(L.textoHoraDatos('2026-09-15T10:05:00+00:00'), 'Datos del 15 sept, 12:05');
+});
+
+test('La hora de los datos es la de Madrid en un dispositivo con otra zona horaria', () => {
+  const anterior = process.env.TZ;
+  try {
+    process.env.TZ = 'America/New_York';
+    assert.strictEqual(new Date('2026-11-26T15:45:00Z').getHours(), 10); // la zona ha cambiado de verdad
+    assert.strictEqual(L.textoHoraDatos('2026-11-26T15:45:00+00:00'), 'Datos del 26 nov, 16:45');
+  } finally {
+    if (anterior === undefined) delete process.env.TZ; else process.env.TZ = anterior;
+  }
+});
+
+test('Sin una hora válida no hay texto', () => {
+  for (const v of ['', undefined, null, 'ayer']) assert.strictEqual(L.textoHoraDatos(v), '');
 });

@@ -120,10 +120,18 @@
     return jornada && jornada.horarios === 'ok' ? { tipo: 'no_disponible' } : null;
   }
 
+  /** «Datos del 26 nov, 16:45», en hora de Madrid e igual que el correo; vacío sin una hora válida. */
+  function textoHoraDatos(extraidoEn) {
+    const momento = new Date(extraidoEn || '');
+    if (isNaN(momento)) return '';
+    return 'Datos del ' + momento.toLocaleString('es-ES',
+      { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+
   /** Aspecto del botón del fichero: «compartir» solo si el navegador puede compartir ficheros y el dispositivo es táctil. */
   const modoBoton = (puedeCompartir, tactil) => (puedeCompartir && tactil ? 'compartir' : 'descargar');
 
-  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, modoBoton, seleccionar, porHora, porAtleta, horasDe, horarioDe };
+  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, modoBoton, seleccionar, porHora, porAtleta, horasDe, horarioDe, textoHoraDatos };
   if (typeof module !== 'undefined' && module.exports) module.exports = logica;
   if (typeof document === 'undefined') return;
 
@@ -217,7 +225,7 @@
       <section class="card">
         <div class="card-h"><div class="time">${esc(G.g.hora || G.p.hora)}</div>
           <div class="ev"><div class="ev-name">${esc(G.p.descripcion)}</div>
-          <div class="ev-meta"><span class="grp">${esc(G.g.nombre)} - ${esc(G.g.hora || G.p.hora)}</span>${G.g.hora && G.g.hora !== G.p.hora ? 'la prueba empieza a las ' + esc(G.p.hora) : ''}</div></div></div>
+          <div class="ev-meta"><span class="grp">${esc(G.g.nombre)} - ${esc(G.g.hora || G.p.hora)}</span>${G.g.hora && G.g.hora !== G.p.hora ? 'Inicio prueba: ' + esc(G.p.hora) : ''}</div></div></div>
         ${htmlHorario(G.g, G.p)}
         <ul class="ath">${G.filas.slice().sort((x, y) => ordenNum(x.a) - ordenNum(y.a)).map(f => `
           <li><span class="bib">${esc(f.a.dorsal)}</span>
@@ -243,8 +251,7 @@
     document.title = j.nombre + ' · Planning';
     $('j-name').textContent = j.nombre;
     $('j-meta').textContent = [fechaLarga(j.fecha), j.lugar].filter(Boolean).join(' · ');
-    const extraido = j.extraido_en ? new Date(j.extraido_en).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-    $('j-estado').textContent = [j.estado, extraido && 'datos del ' + extraido].filter(Boolean).join(' · ');
+    $('j-estado').textContent = [j.estado, textoHoraDatos(j.extraido_en)].filter(Boolean).join(' · ');
     if (j.fuente) $('fuente').href = j.fuente;
 
     const clubes = clubesDe(st.filas);

@@ -3,7 +3,9 @@
 Nunca se toca el repo real ni su remoto. Requieren `git filter-repo` (pip install git-filter-repo).
 """
 
+import copy
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -18,6 +20,7 @@ from pdfs_sinteticos import pdf_horarios
 pytestmark = pytest.mark.skipif(not reescritura.filter_repo_instalado(Path(".")),
                                 reason="git filter-repo no está instalado")
 
+WEB = Path(__file__).resolve().parent.parent / "web"
 NOMBRES = {"1": "Zoe Ficticia Pruebas", "2": "Ulises Inventado Ejemplo"}
 FECHAS = {"1": "21/11/2026", "2": "22/11/2026"}
 
@@ -156,6 +159,47 @@ def test_la_retencion_usa_la_fecha_de_la_convocatoria(entorno, monkeypatch):
     assert not (repo / "web" / "jornadas" / "1.json").exists()  # 21/11: 7 días antes
     assert (repo / "web" / "jornadas" / "2.json").exists()  # 22/11: 6 días
     assert (repo / "web" / "jornadas" / "14036.json").exists()
+
+
+# --- hora de los datos: relanzar sin cambios ---------------------------------------------------------
+
+def test_relanzar_sin_cambios_no_crea_commit_y_un_cambio_de_la_web_conserva_la_hora(entorno, monkeypatch, capsys):
+    repo, remoto = entorno
+    for nombre in ("index.html", "style.css", "app.js"):
+        shutil.copy(WEB / nombre, repo / "web" / nombre)
+    (repo / "club.json").write_text('{"nombres": ["A.D. Sprint"]}', encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "web y club")
+    git(repo, "push", "-q")
+    base = extraer_jornada(URL_14036, obtener=ObtenerFixtures(), avisar=lambda m: None)
+    base["fecha"] = "22/11/2026"  # nada que retirar
+
+    def publicar_a_las(hora):
+        jornada = {**copy.deepcopy(base), "extraido_en": hora}
+        monkeypatch.setattr(cli, "extraer_jornada", lambda *a, **k: jornada)
+        capsys.readouterr()
+        assert cli.main([URL_14036, "--raiz", str(repo), "--publicar", "--sin-avisos"]) == 0
+        assert _sha(repo) == _sha(remoto, "main")
+        return capsys.readouterr().out
+
+    def hora_guardada():
+        return json.loads((repo / "web" / "jornadas" / "14036.json").read_text(encoding="utf-8"))["extraido_en"]
+
+    publicar_a_las("2026-11-22T15:45:00+00:00")
+    primero = _sha(repo)
+
+    assert "Publicar: sin cambios, no se hace commit." in publicar_a_las("2026-11-22T17:00:00+00:00")
+    assert _sha(repo) == primero and hora_guardada() == "2026-11-22T15:45:00+00:00"
+    assert git(repo, "status", "--porcelain", "web").stdout == ""
+
+    with open(repo / "web" / "app.js", "a", encoding="utf-8") as f:
+        f.write("// cambio de presentación\n")
+    publicar_a_las("2026-11-22T18:00:00+00:00")
+    cambiados = git(repo, "diff", "--name-only", primero, "HEAD").stdout.split()
+    assert sorted(cambiados) == ["web/app.js", "web/descargas/14036.html"]
+    descarga = (repo / "web" / "descargas" / "14036.html").read_text(encoding="utf-8")
+    assert "// cambio de presentación" in descarga and '"extraido_en":"2026-11-22T15:45:00+00:00"' in descarga
+    assert hora_guardada() == "2026-11-22T15:45:00+00:00"
 
 
 # --- comprobaciones previas -------------------------------------------------------------------------

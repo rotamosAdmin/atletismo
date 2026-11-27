@@ -1,12 +1,19 @@
 import copy
 import json
+import shutil
+from pathlib import Path
 
+import pytest
+
+from fam import descarga
 from fam.club import Club
 from fam.lector import extraer_jornada
 from fam.salida import (
     datos_publicos, escribir_jornada, jornadas_a_retirar, problemas_privacidad, retirar_jornadas,
 )
 from conftest import BASE, URL_14035, URL_14036, ObtenerFixtures, leer_fixture
+
+WEB = Path(__file__).resolve().parent.parent / "web"
 
 
 def _extraer(url, extra=None):
@@ -117,6 +124,79 @@ def test_escribir_jornada_con_alcance_club_no_publica_otros_clubes(tmp_path):
 def test_escribir_jornada_sin_participacion_no_escribe_nada(tmp_path):
     assert escribir_jornada(_extraer(URL_14036), tmp_path, MORALZARZAL) is None
     assert list(tmp_path.iterdir()) == []
+
+
+# --- hora de los datos publicados --------------------------------------------------------------------
+
+ANTES, DESPUES = "2026-11-26T15:45:00+00:00", "2026-11-26T17:00:00+00:00"
+
+
+def _web_con_app(tmp_path):
+    for nombre in ("index.html", "style.css", "app.js"):
+        shutil.copy(WEB / nombre, tmp_path / nombre)
+    return tmp_path
+
+
+def _publicar_a_las(hora, web, club=None, jornada=None):
+    j = copy.deepcopy(jornada) if jornada else _extraer(URL_14036)
+    j["extraido_en"] = hora
+    publicos = escribir_jornada(j, web, club)
+    descarga.generar(publicos, web)
+    return j, publicos
+
+
+def _ficheros(web):
+    return {r: (web / r).read_bytes() for r in
+            ("jornadas/14036.json", "jornadas/index.json", "descargas/14036.html")}
+
+
+def _hora_guardada(web):
+    return json.loads((web / "jornadas" / "14036.json").read_text(encoding="utf-8"))["extraido_en"]
+
+
+def test_primera_publicacion_lleva_la_hora_de_la_extraccion(tmp_path):
+    j, publicos = _publicar_a_las(ANTES, _web_con_app(tmp_path))
+    assert publicos["extraido_en"] == ANTES == _hora_guardada(tmp_path)
+    assert j["publicado"]["extraido_en"] == ANTES
+
+
+@pytest.mark.parametrize("club", [None, SPRINT])
+def test_sin_cambios_se_conserva_la_hora_y_los_ficheros_son_identicos(tmp_path, club):
+    web = _web_con_app(tmp_path)
+    _publicar_a_las(ANTES, web, club)
+    antes = _ficheros(web)
+    j, publicos = _publicar_a_las(DESPUES, web, club)
+    assert _ficheros(web) == antes
+    assert publicos["extraido_en"] == ANTES == j["publicado"]["extraido_en"]
+    assert j["extraido_en"] == DESPUES  # la de la extracción no se pierde
+
+
+def test_con_cambios_la_hora_es_la_nueva(tmp_path):
+    web = _web_con_app(tmp_path)
+    j, _ = _publicar_a_las(ANTES, web)
+    j["pruebas"][0]["grupos"][0]["atletas"][0]["calle"] = "7"
+    j2, publicos = _publicar_a_las(DESPUES, web, jornada=j)
+    assert publicos["extraido_en"] == DESPUES == _hora_guardada(web) == j2["publicado"]["extraido_en"]
+    indice = json.loads((web / "jornadas" / "index.json").read_text(encoding="utf-8"))
+    assert [e["extraido_en"] for e in indice] == [DESPUES]
+
+
+def test_un_cambio_en_un_club_no_publicado_conserva_la_hora(tmp_path):
+    web = _web_con_app(tmp_path)
+    j, _ = _publicar_a_las(ANTES, web, SPRINT)
+    next(a for a in _atletas(j) if a["club"] == "A.A. Valdemoro")["calle"] = "7"
+    j2, publicos = _publicar_a_las(DESPUES, web, SPRINT, jornada=j)
+    assert publicos["extraido_en"] == ANTES
+    assert j2["publicado"]["clubes"] == {"A.D. Sprint"}
+
+
+@pytest.mark.parametrize("guardado", ["{corrupto", "[1]", "{}"])
+def test_json_guardado_no_valido_toma_la_hora_nueva(tmp_path, guardado):
+    web = _web_con_app(tmp_path)
+    (web / "jornadas").mkdir()
+    (web / "jornadas" / "14036.json").write_text(guardado, encoding="utf-8")
+    _, publicos = _publicar_a_las(DESPUES, web)
+    assert publicos["extraido_en"] == DESPUES
 
 
 # --- retención: solo la última semana ----------------------------------------------------------------

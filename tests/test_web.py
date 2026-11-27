@@ -1,5 +1,7 @@
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -15,7 +17,9 @@ WEB = RAIZ / "web"
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node no está instalado")
 def test_logica_js():
-    r = subprocess.run(["node", "--test", "tests/web.test.js"], cwd=RAIZ, capture_output=True, text=True)
+    # PYTHON: con el que web.test.js compara los textos que la web y el correo deben compartir
+    r = subprocess.run(["node", "--test", "tests/web.test.js"], cwd=RAIZ, capture_output=True, text=True,
+                       encoding="utf-8", env={**os.environ, "PYTHON": sys.executable})
     assert r.returncode == 0, r.stdout + r.stderr
 
 
