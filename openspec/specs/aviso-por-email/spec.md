@@ -85,7 +85,7 @@ El sistema MUST enviar un correo independiente por club, con un PDF que contenga
 - **THEN** cada uno recibe su propio correo con su propio PDF, y ninguno ve la dirección del otro
 
 ### Requirement: Un solo aviso por jornada y club
-El sistema MUST NOT reenviar el aviso a un club si el contenido de su PDF no ha cambiado desde el último envío para esa jornada, y MUST volver a enviarlo si ha cambiado la fecha de la jornada o alguna hora, horario de acceso, calentamiento, cámara o pista, prueba, atleta, calle, orden o MI del club, o si el aviso pasa a llevar o a dejar de llevar el error de lectura de horarios.
+El sistema MUST NOT reenviar el aviso a un club si el contenido de su PDF no ha cambiado desde el último envío para esa jornada, y MUST volver a enviarlo si ha cambiado la fecha de la jornada o alguna hora, horario de calentamiento, cámara o pista, prueba, atleta, calle, orden o MI del club, o si el aviso pasa a llevar o a dejar de llevar el error de lectura de horarios.
 
 #### Scenario: Relanzar con resultados
 - **WHEN** se ha enviado el aviso de una jornada y se vuelve a publicar la misma jornada con resultados
@@ -108,7 +108,7 @@ El sistema MUST NOT reenviar el aviso a un club si el contenido de su PDF no ha 
 - **THEN** el club recibe un nuevo correo con el PDF actualizado
 
 #### Scenario: Horarios corregidos por la FAM
-- **WHEN** se ha enviado el aviso con un grupo sin horarios y, al volver a publicar la jornada, la FAM ha corregido su PDF y el grupo ya los tiene
+- **WHEN** se ha enviado el aviso con un grupo sin alguna de sus horas y, al volver a publicar la jornada, la FAM ha corregido su PDF y el grupo ya la tiene
 - **THEN** el club recibe un nuevo correo completo con los horarios
 
 #### Scenario: Primer aviso con el PDF no legible
@@ -194,25 +194,29 @@ El PDF MUST llevar en el pie de todas las páginas el número de página y el to
 - **THEN** lleva en el pie "Página 1 de 1" y no lleva cabecera
 
 ### Requirement: Horarios en el aviso
-Para cada grupo del club que tenga horarios, el PDF y el cuerpo del correo (en texto plano y en HTML) MUST mostrar acceso a calentamiento, cámara de llamadas, acceso a pista e inicio o, si su convocatoria solo da esas dos, acceso e inicio, con el mismo contenido en los tres.
+Para cada grupo del club que tenga horarios, el PDF y el cuerpo del correo (en texto plano y en HTML) MUST mostrar las que tenga de estas horas, en este orden: acceso a calentamiento, cámara de llamadas, acceso a pista e inicio, sin hueco ni marca por las que falten y con el mismo contenido en los tres.
 
 #### Scenario: Grupo con horarios
 - **WHEN** un club tiene atletas en "800m Femenino - Serie 2" con calentamiento 15:24, cámara 15:54, pista 15:59 e inicio 16:04
 - **THEN** el PDF, el HTML y el texto del correo muestran esas cuatro horas bajo ese grupo
 
 #### Scenario: Grupo con acceso e inicio
-- **WHEN** un club tiene atletas en un grupo con acceso 09:30 e inicio 10:00
-- **THEN** el PDF, el HTML y el texto del correo muestran «Acceso» 09:30 e «Inicio» 10:00 bajo ese grupo, y 10:00 como hora del grupo
+- **WHEN** un club tiene atletas en un grupo cuya convocatoria da acceso 09:30 e inicio 10:00
+- **THEN** el PDF, el HTML y el texto del correo muestran «Cámara» 09:30 e «Inicio» 10:00 bajo ese grupo, y 10:00 como hora del grupo
+
+#### Scenario: Falta una hora
+- **WHEN** un club tiene atletas en un grupo con cámara 10:05, pista 10:10 e inicio 10:30, sin calentamiento
+- **THEN** el PDF, el HTML y el texto del correo muestran solo esas tres horas
 
 #### Scenario: Mismos datos en el PDF y en el correo
 - **WHEN** se genera el aviso de un club con horarios
 - **THEN** el PDF y las dos versiones del correo llevan las mismas horas en cada grupo
 
 ### Requirement: Horarios no disponibles en el aviso
-Cuando un grupo del club no tenga horarios, el PDF y el correo MUST mostrar en su lugar «Horarios específicos no disponibles». Cuando no se haya podido leer el PDF de la FAM, MUST mostrar al principio «Error conectando con la Federación, recomendada verificación manual», sin repetir la marca en cada grupo. Ambas marcas MUST distinguirse sin depender solo del color, para que se vean al imprimir en blanco y negro.
+Cuando un grupo del club no tenga ninguna hora, el PDF y el correo MUST mostrar en su lugar «Horarios específicos no disponibles». Un grupo con alguna hora MUST NOT llevar esa marca. Cuando no se haya podido leer el PDF de la FAM, MUST mostrar al principio «Error conectando con la Federación, recomendada verificación manual», sin repetir la marca en cada grupo. Ambas marcas MUST distinguirse sin depender solo del color, para que se vean al imprimir en blanco y negro.
 
 #### Scenario: Grupo del club sin identificar
-- **WHEN** el club tiene atletas en "Longitud Sub 12 Femenino - Grupo F", que no tiene horarios, y en otros grupos que sí los tienen
+- **WHEN** el club tiene atletas en un grupo sin ninguna hora y en otros grupos que sí las tienen
 - **THEN** el aviso se envía; ese grupo muestra «Horarios específicos no disponibles» y los demás muestran sus horas
 
 #### Scenario: PDF de la FAM no legible
