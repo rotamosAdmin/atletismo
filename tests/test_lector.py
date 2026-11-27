@@ -309,8 +309,8 @@ def test_pdf_con_error_de_descarga_no_impide_extraer():
 
 
 def test_pdf_con_plantilla_desconocida():
-    pdf = pdf_horarios([[bloque("dos", [fila("Grupo A", {"acceso": ["09:40"], "inicio": ["10:00"]},
-                                             ["Jabalina (500g) Sub 14 Masculino"])])]])
+    pdf = pdf_horarios([[bloque("inicio", [fila("Grupo A", {"inicio": ["10:00"]},
+                                                ["Jabalina (500g) Sub 14 Masculino"])])]])
     j = extraer_con(lambda url: pdf)
     assert (j["horarios"]["estado"], j["horarios"]["tipo"]) == ("error", "plantilla")
     assert len(j["pruebas"]) == 1
@@ -342,6 +342,79 @@ def test_sin_enlace_la_jornada_se_publica_sin_error():
 def test_descargador_inyectado_sin_bytes_no_lee_horarios():
     j = extraer_jornada(URL_14036, obtener=ObtenerFixtures(), avisar=lambda m: None)
     assert j["horarios"] == {"estado": "no_publicado"}
+
+
+# --- fecha de la convocatoria (14036: las páginas de la FAM indican el 22/11/2026) ----------------------------
+
+def fechas_de(j):
+    return ({j["fecha"]} | {p["fecha"] for p in j["pruebas"]}
+            | {g["fecha"] for p in j["pruebas"] for g in p["grupos"]})
+
+
+def pdf_con_dia(dia, plantilla="cuatro"):
+    horas = {"calentamiento": ["09:00"], "camara": ["09:30"], "pista": ["09:35"], "inicio": ["10:30"]}
+    return pdf_horarios([[bloque(plantilla, [fila("Grupo A", horas, ["Longitud Sub 10 Masculino"])])]],
+                        portada=[f"DÍA: {dia}"])
+
+
+def fallo_404(url):
+    raise OSError("404 Client Error: Not Found")
+
+
+def avisos_de_fecha(avisos):
+    return [a for a in avisos if a.startswith("AVISO:") and "fecha de la convocatoria" in a
+            or a.startswith("AVISO: la convocatoria indica")]
+
+
+def test_la_fecha_de_la_convocatoria_prevalece_y_se_avisa():
+    avisos = []
+    j = extraer_con(lambda url: pdf_con_dia("28/11/2026"), avisos=avisos)
+    assert fechas_de(j) == {"28/11/2026"} and j["fecha_convocatoria"] is True
+    [aviso] = avisos_de_fecha(avisos)
+    assert "28/11/2026" in aviso and "22/11/2026" in aviso
+
+
+def test_la_fecha_de_la_convocatoria_coincide_y_no_se_avisa():
+    avisos = []
+    j = extraer_con(lambda url: pdf_con_dia("22/11/2026"), avisos=avisos)
+    assert fechas_de(j) == {"22/11/2026"} and j["fecha_convocatoria"] is True
+    assert avisos_de_fecha(avisos) == []
+
+
+def test_la_fecha_se_toma_aunque_la_tabla_no_se_reconozca():
+    pdf = pdf_horarios([[]], portada=["DIA: 28/11/2026"])
+    j = extraer_con(lambda url: pdf)
+    assert (j["horarios"]["estado"], j["horarios"]["tipo"]) == ("error", "plantilla")
+    assert fechas_de(j) == {"28/11/2026"} and j["fecha_convocatoria"] is True
+
+
+def test_descarga_fallida_conserva_la_fecha_anterior_y_lo_indica():
+    avisos = []
+    j = extraer_jornada(URL_14036, obtener=ObtenerFixtures(), avisar=avisos.append, obtener_bytes=fallo_404,
+                        fecha_conocida="28/11/2026")
+    assert fechas_de(j) == {"28/11/2026"} and j["fecha_convocatoria"] is True
+    [aviso] = avisos_de_fecha(avisos)
+    assert "anteriormente (28/11/2026)" in aviso and "22/11/2026" in aviso
+
+
+def test_descarga_fallida_sin_fecha_anterior_usa_la_de_la_fam():
+    avisos = []
+    j = extraer_con(fallo_404, avisos=avisos)
+    assert fechas_de(j) == {"22/11/2026"} and "fecha_convocatoria" not in j
+    assert avisos_de_fecha(avisos) == []
+
+
+def test_sin_enlace_al_pdf_conserva_la_fecha_anterior():
+    html = re.sub(r'<div id="scheduleDiv">.*?</div>', "", leer_fixture("14036_index.html"), flags=re.S)
+    j = extraer_jornada(URL_14036, obtener=ObtenerFixtures({URL_14036: html}), avisar=lambda m: None,
+                        obtener_bytes=fallo_404, fecha_conocida="28/11/2026")
+    assert j["horarios"] == {"estado": "no_publicado"} and fechas_de(j) == {"28/11/2026"}
+
+
+def test_una_version_nueva_de_la_convocatoria_cambia_la_fecha():
+    j = extraer_jornada(URL_14036, obtener=ObtenerFixtures(), avisar=lambda m: None,
+                        obtener_bytes=lambda url: pdf_con_dia("29/11/2026"), fecha_conocida="28/11/2026")
+    assert fechas_de(j) == {"29/11/2026"}
 
 
 def test_la_falta_de_pdfplumber_no_se_toma_por_un_pdf_malo(monkeypatch):

@@ -14,7 +14,7 @@ from fam.avisos import (
     escribir_registro, nota_hora_prueba, resumen, seleccionar, texto_mi, texto_posicion,
 )
 from fam.lector import extraer_jornada
-from fam.salida import problemas_privacidad
+from fam.salida import datos_publicos, problemas_privacidad
 from conftest import URL_14035, URL_14036, ObtenerFixtures
 
 SPRINT = Suscripcion(["A.D. Sprint"], ["sprint@ejemplo.es", "otro@ejemplo.es"])
@@ -1098,6 +1098,57 @@ def test_registro_anterior_a_los_horarios_no_reenvia_sin_pdf_y_si_con_horarios(r
     assert enviar.mensajes == [] and res["omitidos"] == ["A.D. Sprint", "A.A. Valdemoro"]
     res, _, _ = _avisar(con_horarios(j14036), raiz, enviar)
     assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]  # una sola vez, porque el contenido ha cambiado
+
+
+# --- convocatorias con solo «Acceso» e «Inicio» ---------------------------------------------------------------
+
+def con_acceso(jornada, acceso="10:30", inicio="11:00", fecha="28/11/2026"):
+    """Copia como la deja una convocatoria de acceso e inicio: fecha, acceso, e inicio como hora."""
+    j = copy.deepcopy(jornada)
+    j["horarios"] = {"estado": "ok"}
+    j["fecha"] = fecha
+    for p in j["pruebas"]:
+        p["hora"] = inicio
+        for g in p["grupos"]:
+            g["hora"] = inicio
+            g["horario"] = {"acceso": acceso}
+    return j
+
+
+def test_acceso_e_inicio_en_texto_html_y_pdf_con_la_hora_corregida(j14036):
+    c = contenido_aviso(con_acceso(j14036), SPRINT)
+    assert c["fecha"] == "28/11/2026"
+    assert c["pruebas"][0]["horario"] == {"acceso": "10:30"} and c["pruebas"][0]["hora_grupo"] == "11:00"
+    texto, html_, pdf = las_tres_versiones(c)
+    assert "       Acceso 10:30 - Inicio 11:00\n" in texto and "Grupo A (11:00)" in texto
+    assert "Acceso 10:30 - Inicio 11:00" in pdf and "Grupo A - 11:00" in pdf
+    for etiqueta, hora in (("Acceso", "10:30"), ("Inicio", "11:00")):
+        assert f">{etiqueta}</div>" in html_ and f">{hora}</div>" in html_
+    todo = texto + html_ + pdf
+    assert "Calentamiento" not in todo and MARCA_SIN_HORARIOS not in todo and "empieza a las" not in todo
+    assert "28/11/2026" in texto and "28/11/2026" in html_ and "28/11/2026" in pdf
+
+
+@pytest.mark.parametrize("cambio", [{"fecha": "02/12/2026"}, {"acceso": "10:15"}, {"inicio": "11:15"}])
+def test_un_cambio_de_fecha_o_de_horas_de_acceso_reenvia(raiz, j14036, cambio):
+    _avisar(con_acceso(j14036), raiz, Enviador())
+    res, _, _ = _avisar(con_acceso(j14036), raiz, Enviador())
+    assert res["enviados"] == []
+    res, _, _ = _avisar(con_acceso(j14036, **cambio), raiz, Enviador())
+    assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
+
+
+def test_la_huella_de_una_jornada_de_cuatro_horas_no_cambia(j14036):
+    j = copy.deepcopy(j14036)
+    j["horarios"] = {"estado": "ok"}
+    j["pruebas"][0]["grupos"][0]["horario"] = {"calentamiento": "10:00", "camara": "10:25", "pista": "10:27"}
+    # huella calculada con el código anterior a las tablas de acceso e inicio: si cambia, se reenviarían avisos
+    assert resumen(contenido_aviso(j, SPRINT)) == "ddb09f386647a656ad74dcf95fe80141a5d2c9fa43c317e0279d7c035badde9a"
+
+
+def test_los_datos_publicos_llevan_el_acceso(j14036):
+    publicos = datos_publicos(con_acceso(j14036))
+    assert publicos["pruebas"][0]["grupos"][0]["horario"] == {"acceso": "10:30"}
 
 
 # --- 6.4 aviso al servicio técnico cuando no se pueden leer los horarios -------------------------------------

@@ -8,7 +8,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup, Comment
 
-from .horarios import PdfIlegible, PlantillaDesconocida, asignar, leer_pdf
+from .horarios import PdfIlegible, PlantillaDesconocida, asignar, leer_fecha, leer_pdf
 from .texto import reparar
 
 PATRON_URL = re.compile(
@@ -278,24 +278,27 @@ def _leer_atleta(celdas, columnas, reparaciones):
 
 
 def _leer_horarios(indice, url, pruebas, obtener_bytes, club, avisar):
-    """Lee el PDF de horarios, escribe ``grupo["horario"]`` en las pruebas y devuelve el estado.
+    """Lee la convocatoria: escribe ``grupo["horario"]`` en las pruebas y devuelve (estado, fecha).
 
     Estados: ``no_publicado`` (el índice no enlaza ningún PDF), ``error`` (no se ha podido descargar
-    o leer) y ``ok`` (con el informe de grupos identificados). Un fallo del PDF nunca interrumpe la
+    o leer) y ``ok`` (con el informe de grupos identificados). La fecha es la de la convocatoria, o
+    None; se obtiene aunque la tabla de horarios no se entienda. Un fallo del PDF nunca interrumpe la
     extracción; la falta de la librería de PDF sí (es un problema local, no de la Federación).
     """
     try:
         destino = url_horarios(url, indice.get("horarios_href"))
     except ValueError as e:
         avisar(f"AVISO: no se han podido leer los horarios (enlace): {e}")
-        return {"estado": "error", "url": indice.get("horarios_href", ""), "tipo": "enlace", "mensaje": str(e)}
+        href = indice.get("horarios_href", "")
+        return {"estado": "error", "url": href, "tipo": "enlace", "mensaje": str(e)}, None
     if destino is None or obtener_bytes is None:
-        return {"estado": "no_publicado"}
+        return {"estado": "no_publicado"}, None
 
-    tipo = "descarga"
+    tipo, fecha = "descarga", None
     try:
         datos = obtener_bytes(destino)
         tipo = "pdf"
+        fecha = leer_fecha(datos)
         filas = leer_pdf(datos)
     except ImportError:
         raise
@@ -306,17 +309,43 @@ def _leer_horarios(indice, url, pruebas, obtener_bytes, club, avisar):
     except Exception as e:  # descarga fallida, 404, tiempo agotado o un PDF que la librería no entiende
         mensaje = f"{type(e).__name__}: {e}"
     else:
-        return {"estado": "ok", "url": destino, "informe": asignar({"pruebas": pruebas}, filas, club)}
+        informe = asignar({"pruebas": pruebas}, filas, club)
+        return {"estado": "ok", "url": destino, "informe": informe}, fecha
     avisar(f"AVISO: no se han podido leer los horarios ({tipo}): {mensaje}")
-    return {"estado": "error", "url": destino, "tipo": tipo, "mensaje": mensaje}
+    return {"estado": "error", "url": destino, "tipo": tipo, "mensaje": mensaje}, fecha
 
 
-def extraer_jornada(url, obtener=None, avisar=print, obtener_bytes=None, club=None):
+def _aplicar_fecha(jornada, fecha_pdf, fecha_conocida, avisar):
+    """Pone en la jornada, sus pruebas y sus grupos la fecha de la convocatoria, si se conoce.
+
+    ``fecha_conocida`` (la leída de ella en una extracción anterior) solo se usa si ahora no se ha
+    podido leer. Sin ninguna de las dos quedan las fechas de las páginas de la FAM.
+    """
+    fecha = fecha_pdf or fecha_conocida
+    if not fecha:
+        return
+    de_la_fam = jornada["fecha"]
+    if not fecha_pdf:
+        avisar(f"AVISO: no se ha podido leer la fecha de la convocatoria; se conserva la leída de ella "
+               f"anteriormente ({fecha}). Las páginas de la FAM indican {de_la_fam or '(ninguna)'}.")
+    elif fecha != de_la_fam:
+        avisar(f"AVISO: la convocatoria indica el {fecha} y las páginas de la FAM el "
+               f"{de_la_fam or '(ninguna)'}; se usa la de la convocatoria.")
+    jornada["fecha"] = fecha
+    jornada["fecha_convocatoria"] = True
+    for prueba in jornada["pruebas"]:
+        prueba["fecha"] = fecha
+        for grupo in prueba["grupos"]:
+            grupo["fecha"] = fecha
+
+
+def extraer_jornada(url, obtener=None, avisar=print, obtener_bytes=None, club=None, fecha_conocida=None):
     """Extrae la jornada completa. ``obtener(url) -> html`` permite inyectar la descarga.
 
     ``obtener_bytes(url) -> bytes`` descarga el PDF de horarios; por defecto es el método ``bytes`` del
     descargador (si no tiene, no se leen horarios). ``club`` solo sirve para destacar en el informe los
-    grupos sin horarios del club propio.
+    grupos sin horarios del club propio. ``fecha_conocida`` es la fecha que una extracción anterior de
+    esta jornada tomó de la convocatoria; se conserva si ahora no se puede leer.
     """
     id_jornada = validar_url(url)
     obtener = obtener or Descargador()
@@ -357,12 +386,12 @@ def extraer_jornada(url, obtener=None, avisar=print, obtener_bytes=None, club=No
             }
         )
 
-    horarios = _leer_horarios(indice, url, pruebas, obtener_bytes, club, avisar)
+    horarios, fecha_pdf = _leer_horarios(indice, url, pruebas, obtener_bytes, club, avisar)
 
     for r in reparaciones:
         avisar(f"Reparado: {r['original']!r} -> {r['reparado']!r}")
 
-    return {
+    jornada = {
         "id": id_jornada,
         "url": url,
         "nombre": indice["nombre"],
@@ -374,3 +403,5 @@ def extraer_jornada(url, obtener=None, avisar=print, obtener_bytes=None, club=No
         "reparaciones": reparaciones,
         "horarios": horarios,
     }
+    _aplicar_fecha(jornada, fecha_pdf, fecha_conocida, avisar)
+    return jornada

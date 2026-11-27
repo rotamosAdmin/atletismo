@@ -125,6 +125,15 @@ test('Sin horario o con horario incompleto no hay horas', () => {
   assert.strictEqual(L.horasDe(null, null), null);
 });
 
+test('Grupo con acceso e inicio: dos horas, con el inicio destacado', () => {
+  const g = { nombre: 'Grupo A', hora: '10:00', horario: { acceso: '09:30' } };
+  const horas = L.horasDe(g, { hora: '10:00' });
+  assert.deepStrictEqual(horas.map(h => [h.etiqueta, h.hora, !!h.destacado]),
+    [['Acceso', '09:30', false], ['Inicio', '10:00', true]]);
+  assert.strictEqual(L.horarioDe({ horarios: 'ok' }, g, {}).tipo, 'horas');
+  assert.strictEqual(L.horasDe({ hora: '10:00', horario: { acceso: '' } }, {}), null);
+});
+
 test('Qué se muestra de los horarios según el estado de la jornada', () => {
   const con = { hora: '16:04', horario: { calentamiento: '15:24', camara: '15:54', pista: '15:59' } };
   const sin = { hora: '10:30' };

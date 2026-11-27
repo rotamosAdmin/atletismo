@@ -91,18 +91,21 @@
     return lista.sort((x, y) => x.a.nombre.localeCompare(y.a.nombre, 'es'));
   }
 
+  const HORAS_COMPLETAS = [['calentamiento', 'Calentamiento'], ['camara', 'Cámara'], ['pista', 'Pista']];
+  const HORAS_ACCESO = [['acceso', 'Acceso']];
+
   /**
-   * Horas de un grupo: Calentamiento, Cámara, Pista e Inicio (esta última, la del grupo, destacada).
-   * Devuelve null si el grupo no tiene horario o está incompleto.
+   * Horas de un grupo: Calentamiento, Cámara y Pista, o Acceso (según su convocatoria), y siempre Inicio
+   * al final (la hora del grupo, destacada). Devuelve null si no tiene horario o está incompleto.
    */
   function horasDe(g, p) {
     const h = g && g.horario;
     const inicio = (g && g.hora) || (p && p.hora);
-    if (!h || !h.calentamiento || !h.camara || !h.pista || !inicio) return null;
+    if (!h || !inicio) return null;
+    const campos = h.acceso ? HORAS_ACCESO : HORAS_COMPLETAS;
+    if (!campos.every(([clave]) => h[clave])) return null;
     return [
-      { clave: 'calentamiento', etiqueta: 'Calentamiento', hora: h.calentamiento },
-      { clave: 'camara', etiqueta: 'Cámara', hora: h.camara },
-      { clave: 'pista', etiqueta: 'Pista', hora: h.pista },
+      ...campos.map(([clave, etiqueta]) => ({ clave, etiqueta, hora: h[clave] })),
       { clave: 'inicio', etiqueta: 'Inicio', hora: inicio, destacado: true },
     ];
   }
@@ -184,7 +187,7 @@
     const h = horarioDe(st.jornada, g, p);
     if (!h) return '';
     if (h.tipo === 'no_disponible') return `<div class="nodisp"><span class="i" aria-hidden="true">!</span>${MARCA_HORARIOS}</div>`;
-    return `<div class="sched" role="group" aria-label="Horarios">${h.horas.map(x =>
+    return `<div class="sched${h.horas.length === 2 ? ' dos' : ''}" role="group" aria-label="Horarios">${h.horas.map(x =>
       `<div${x.destacado ? ' class="go"' : ''}><span class="l">${esc(x.etiqueta)}</span><span class="t">${esc(x.hora)}</span></div>`).join('')}</div>`;
   }
 

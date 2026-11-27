@@ -1,6 +1,6 @@
 """PDFs de horarios sintéticos (fpdf2) con la misma estructura de líneas que los de la FAM.
 
-Sirven para los casos que los PDFs reales no cubren: plantilla de dos columnas, celdas ambiguas
+Sirven para los casos que los PDFs reales no cubren: plantilla de «Acceso» e «Inicio», celdas ambiguas
 forzadas y horas fuera de orden. Todas las medidas están en puntos, con el origen arriba a la izquierda.
 """
 
@@ -22,6 +22,11 @@ CABECERAS_CUATRO = [
 ]
 CABECERAS_DOS = [(86, 180, "Acceso"), (136, 180, "Inicio"), (187, 180, "Prueba"), (367, 180, "Serie")]
 
+# plantilla sin ninguno de los dos juegos de columnas: solo «Inicio»
+SOLO_INICIO = {"inicio": (133, 183), "prueba": (183, 363), "serie": (363, 413)}
+PLANTILLAS = {"cuatro": (CUATRO, CABECERAS_CUATRO), "dos": (DOS, CABECERAS_DOS),
+              "inicio": (SOLO_INICIO, CABECERAS_DOS[1:])}
+
 
 def fila(grupo, horas, pruebas):
     """Una fila (celda de horas y de serie combinada) para varias pruebas, que comparten ``horas``.
@@ -40,16 +45,22 @@ def _linea_columna(pdf, columna, ys):
         pdf.line(columna[0], y, columna[1], y)
 
 
-def pdf_horarios(paginas):
-    """``paginas``: lista de páginas; cada una, lista de bloques (``bloque(...)``)."""
+def pdf_horarios(paginas, portada=()):
+    """``paginas``: lista de páginas; cada una, lista de bloques (``bloque(...)``).
+
+    ``portada``: líneas de texto en la cabecera de la primera página (p. ej. «DÍA: 28/11/2026»).
+    """
     pdf = FPDF(unit="pt", format="A4")
     pdf.set_auto_page_break(False)
     pdf.set_font("Helvetica", size=8)
-    for bloques in paginas:
+    for numero, bloques in enumerate(paginas):
         pdf.add_page()
+        if numero == 0:
+            for i, texto in enumerate(portada):
+                pdf.text(40, 40 + 14 * i, texto)
         for b in bloques:
-            columnas = CUATRO if b["plantilla"] == "cuatro" else DOS
-            for x, y, texto in (CABECERAS_CUATRO if b["plantilla"] == "cuatro" else CABECERAS_DOS):
+            columnas, cabeceras = PLANTILLAS[b["plantilla"]]
+            for x, y, texto in cabeceras:
                 pdf.text(x, y + b["y"] - 180, texto)
             y = b["y"] + 23
             for f in b["filas"]:

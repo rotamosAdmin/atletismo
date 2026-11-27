@@ -60,8 +60,9 @@ main .wrap{padding-block:14px 40px;display:grid;gap:12px}
 .ev-meta{font-size:13px;color:var(--muted)}
 .grp{display:inline-block;font:700 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--track);background:var(--track-soft);border-radius:4px;padding:1px 6px;margin-right:6px}
 
-/* Horarios del grupo: tira de cuatro horas (inicio resaltado) y marcas ámbar de lo no disponible */
+/* Horarios del grupo: tira de cuatro horas, o de dos (inicio resaltado), y marcas ámbar de lo no disponible */
 .sched{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);background:var(--bg)}
+.sched.dos{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sched>div{padding:7px 4px 6px;text-align:center;border-left:1px solid var(--line);min-width:0}
 .sched>div:first-child{border-left:0}
 .sched .l{display:block;font-size:10.5px;letter-spacing:.02em;color:var(--muted);white-space:nowrap}

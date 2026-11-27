@@ -13,6 +13,7 @@ from fam import __main__ as cli
 from fam import reescritura
 from fam.lector import extraer_jornada
 from conftest import URL_14036, ObtenerFixtures
+from pdfs_sinteticos import pdf_horarios
 
 pytestmark = pytest.mark.skipif(not reescritura.filter_repo_instalado(Path(".")),
                                 reason="git filter-repo no está instalado")
@@ -137,6 +138,24 @@ def test_python_m_fam_retira_al_publicar_pero_no_al_extraer(entorno, monkeypatch
     assert (repo / "web" / "jornadas" / "14036.json").exists()
     for donde in (repo, remoto):
         assert NOMBRES["1"] not in _historia(donde) and NOMBRES["2"] not in _historia(donde)
+
+
+def test_la_retencion_usa_la_fecha_de_la_convocatoria(entorno, monkeypatch):
+    repo, _ = entorno
+    # las páginas de la FAM indican el 22/11, con lo que no se retiraría nada; la convocatoria, el 28/11
+    jornada = extraer_jornada(URL_14036, obtener=ObtenerFixtures(), avisar=lambda m: None,
+                              obtener_bytes=lambda url: pdf_horarios([[]], portada=["DÍA: 28/11/2026"]))
+    monkeypatch.setattr(cli, "extraer_jornada", lambda *a, **k: jornada)
+    monkeypatch.setattr(cli.descarga, "generar", lambda publicos, web: web / "descargas" / "x.html")
+    (repo / "club.json").write_text('{"nombres": ["A.D. Sprint"]}', encoding="utf-8")
+    git(repo, "add", "club.json")
+    git(repo, "commit", "-q", "-m", "club")
+    git(repo, "push", "-q")
+
+    assert cli.main([URL_14036, "--raiz", str(repo), "--publicar", "--sin-avisos"]) == 0
+    assert not (repo / "web" / "jornadas" / "1.json").exists()  # 21/11: 7 días antes
+    assert (repo / "web" / "jornadas" / "2.json").exists()  # 22/11: 6 días
+    assert (repo / "web" / "jornadas" / "14036.json").exists()
 
 
 # --- comprobaciones previas -------------------------------------------------------------------------

@@ -36,11 +36,13 @@ CAMPOS_ATLETA_PUBLICOS = (
 
 
 CAMPOS_HORARIO_PUBLICOS = ("calentamiento", "camara", "pista")
+CAMPOS_HORARIO_ACCESO = ("acceso",)      # convocatorias con solo «Acceso» e «Inicio»
 
 
 def horario_publico(horario):
-    """Solo las tres horas del PDF (el inicio es la hora del grupo, que ya se publica)."""
-    return {k: horario[k] for k in CAMPOS_HORARIO_PUBLICOS}
+    """Solo las horas del PDF, de una forma u otra (el inicio es la hora del grupo, que ya se publica)."""
+    campos = CAMPOS_HORARIO_ACCESO if "acceso" in horario else CAMPOS_HORARIO_PUBLICOS
+    return {k: horario[k] for k in campos}
 
 
 def es_finalizada(prueba):
@@ -91,6 +93,8 @@ def datos_publicos(jornada, club=None):
         "nombre": jornada["nombre"],
         "lugar": jornada["lugar"],
         "fecha": jornada["fecha"],
+        # Solo si la fecha se ha tomado de la convocatoria: la siguiente extracción la conserva si el PDF falla.
+        **({"fecha_convocatoria": True} if jornada.get("fecha_convocatoria") else {}),
         "estado": estado,
         "extraido_en": jornada["extraido_en"],
         "fuente": jornada.get("url", ""),
@@ -137,6 +141,17 @@ def _clave_orden(entrada):
     except ValueError:
         fecha = datetime.min
     return (fecha, int(entrada["id"]) if str(entrada["id"]).isdigit() else 0)
+
+
+def fecha_de_convocatoria(dir_web, id_jornada):
+    """Fecha que una extracción anterior ya guardada tomó de la convocatoria, o None."""
+    try:
+        datos = json.loads((Path(dir_web) / "jornadas" / f"{id_jornada}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(datos, dict) or datos.get("fecha_convocatoria") is not True:
+        return None
+    return datos.get("fecha") if _fecha(datos.get("fecha")) else None
 
 
 def escribir_jornada(jornada, dir_web, club=None):

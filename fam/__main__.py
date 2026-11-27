@@ -8,9 +8,9 @@ from pathlib import Path
 
 from . import avisos, descarga, reescritura
 from .club import Club
-from .lector import Descargador, UrlNoValida, extraer_jornada
-from .salida import (escribir_jornada, estado_jornada, jornadas_a_retirar, problemas_privacidad,
-                     retirar_jornadas)
+from .lector import Descargador, UrlNoValida, extraer_jornada, validar_url
+from .salida import (escribir_jornada, estado_jornada, fecha_de_convocatoria, jornadas_a_retirar,
+                     problemas_privacidad, retirar_jornadas)
 
 RAIZ = Path(__file__).resolve().parent.parent
 EN_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -31,12 +31,19 @@ def _salida_actions(**valores):
 
 
 def informar_horarios(jornada):
-    """Resumen de los horarios del PDF: grupos identificados y los que se quedan sin ellos."""
+    """Resumen de los horarios del PDF: grupos identificados, horas sustituidas y grupos sin horarios."""
     h = jornada.get("horarios") or {}
     if h.get("estado") == "ok":
         informe = h["informe"]
         pdf = h["url"].rsplit("/", 1)[-1].split("?")[0]
         print(f"  Horarios: {informe['identificados']} de {informe['total']} grupos identificados (PDF {pdf})")
+        for g in informe["sustituidas"]:
+            texto = f"{g['prueba']} - {g['grupo']}: {g['antes'] or '(sin hora)'} -> {g['despues']}"
+            if g["propio"]:
+                avisar(f"AVISO: hora de inicio sustituida por la de la convocatoria (grupo del club propio): "
+                       f"{texto}")
+            else:
+                print(f"  Hora de inicio sustituida por la de la convocatoria: {texto}")
         for g in informe["sin_identificar"]:
             texto = f"{g['prueba']} - {g['grupo']}: {g['motivo']}"
             if g["propio"]:
@@ -76,8 +83,11 @@ def main(argv=None):
               "No se modifica ningún dato.", file=sys.stderr)
         return 2
 
+    dir_web = raiz / "web"
     try:
-        jornada = extraer_jornada(args.url, obtener=Descargador(args.pausa), avisar=avisar, club=club)
+        anterior = fecha_de_convocatoria(dir_web, validar_url(args.url))
+        jornada = extraer_jornada(args.url, obtener=Descargador(args.pausa), avisar=avisar, club=club,
+                                  fecha_conocida=anterior)
     except UrlNoValida as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 2
@@ -89,7 +99,6 @@ def main(argv=None):
         print("ERROR: no se ha podido leer ninguna prueba; no se modifica ningún dato.", file=sys.stderr)
         return 1
 
-    dir_web = raiz / "web"
     publicos = escribir_jornada(jornada, dir_web, club)
     ruta_descarga = descarga.generar(publicos, dir_web) if publicos else None
     estado = publicos["estado"] if publicos else estado_jornada(jornada)
