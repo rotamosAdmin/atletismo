@@ -15,6 +15,7 @@
 
 - [x] 3.1 Destacar la hora del grupo en el título de cada prueba de `fam/aviso_pdf.py` con el auxiliar de la tarea 1.1 y verificarlo con un test que busca «16:25  <descripción>» en el texto del PDF
 - [x] 3.2 Añadir la línea separadora gris a todo el ancho, con hueco por encima y por debajo, antes de cada prueba que no sea la primera de su página, y sumar su alto en `_alto_bloque()`. Verificarlo con un test que cuenta las líneas dibujadas en el contenido del PDF (sin compresión) de un aviso de una página con varias pruebas, y con el test de varias páginas de que ninguna prueba se parte y de que la primera prueba de cada página no lleva línea
+- [x] 3.3 Reducir la letra y el alto de fila del PDF (prueba 11, grupo 9,5 y tabla 9 puntos; filas de 5,5 mm; huecos de 3 mm) para compensar el separador: el aviso de Moralzarzal de la jornada 14038 pasa de 4 a 3 páginas
 
 ## 4. Texto de la hora de la prueba
 
@@ -22,5 +23,5 @@
 
 ## 5. Integración
 
-- [ ] 5.1 Generar el aviso de una jornada real con `--simular-avisos`, sin enviar nada, y revisar a mano que las horas destacadas y el orden del PDF y del correo coinciden con la web, y que las pruebas del PDF se distinguen bien
+- [x] 5.1 Generar el aviso de una jornada real con `--simular-avisos`, sin enviar nada, y revisar a mano que las horas destacadas y el orden del PDF y del correo coinciden con la web, y que las pruebas del PDF se distinguen bien
 - [x] 5.2 Ejecutar la batería completa (`python -m pytest`) y verificar que pasa entera
