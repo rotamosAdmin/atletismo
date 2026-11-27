@@ -25,6 +25,7 @@ correos van a los destinatarios reales o a una cuenta de pruebas, sin tocar la l
 ### Modified Capabilities
 
 - `aviso-por-email`: destino de los avisos elegible entre producción y cuenta de pruebas.
+- `publicacion-remota`: las opciones de avisos pasan a ser un desplegable con la nueva opción pruebas.
 
 ## Impact
 
