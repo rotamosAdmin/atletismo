@@ -18,6 +18,21 @@ El modo automático MUST obtener las jornadas de la sección «Result. en Direct
 - **WHEN** la sección o el resto de la portada contienen enlaces a otras páginas o documentos
 - **THEN** se ignoran
 
+### Requirement: Eventos con formato especial
+Un enlace de la lista a otra página de la carpeta de resultados en directo de un evento (p. ej. `…/14069/index.php`) MUST tratarse como un evento con formato especial: MUST NOT leerse sus datos, y si está en seguimiento la web MUST mostrarlo en la lista de jornadas con su nombre, lugar y fecha, un aviso de que no se puede mostrar y el enlace a la FAM, y cada club suscrito MUST recibir un único correo con ese aviso. Sigue las mismas reglas de seguimiento, horizonte y retención que las jornadas.
+
+#### Scenario: Evento especial en la lista
+- **WHEN** la portada lista «I Cross Ciudad de Alcorcón» del 28/11 con un enlace a `…/14069/index.php`
+- **THEN** la web lo muestra con el aviso y el enlace a la FAM, sin pruebas ni atletas, y cada club suscrito recibe un correo con el mismo aviso
+
+#### Scenario: Pasadas siguientes
+- **WHEN** el evento sigue en la lista sin cambios
+- **THEN** no hay commit ni se repite el correo
+
+#### Scenario: Publicación fallida
+- **WHEN** falla el commit o el push de la pasada
+- **THEN** no se envía el correo del evento hasta que se publique
+
 ### Requirement: Jornadas en seguimiento
 El modo automático MUST seguir las jornadas con fecha de ayer o posterior y MUST NOT publicar las anteriores, aunque sigan en la lista. Cuando la jornada se haya leído, MUST usar su fecha y no la de la lista.
 

@@ -81,11 +81,16 @@ def construir_mensaje(config, destinos, asunto, cuerpo, pdf, nombre_pdf, cuerpo_
     return msg
 
 
-def construir_mensaje_texto(config, destinos, asunto, cuerpo):
-    """Mensaje de solo texto y sin adjuntos (el aviso al servicio técnico)."""
+def construir_mensaje_texto(config, destinos, asunto, cuerpo, ocultos=()):
+    """Mensaje de solo texto y sin adjuntos (avisos técnicos y de eventos especiales).
+
+    ``ocultos`` van en "Bcc", como en ``construir_mensaje``; sin destinos visibles, en "Para" va el remitente.
+    """
     msg = EmailMessage()
     msg["From"] = config["remitente"]
-    msg["To"] = ", ".join(destinos)
+    msg["To"] = ", ".join(destinos) or config["remitente"]
+    if ocultos:
+        msg["Bcc"] = ", ".join(ocultos)
     msg["Subject"] = asunto
     msg.set_content(cuerpo)
     return msg

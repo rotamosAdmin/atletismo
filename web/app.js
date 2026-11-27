@@ -134,7 +134,15 @@
   /** Aspecto del botón del fichero: «compartir» solo si el navegador puede compartir ficheros y el dispositivo es táctil. */
   const modoBoton = (puedeCompartir, tactil) => (puedeCompartir && tactil ? 'compartir' : 'descargar');
 
-  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, modoBoton, seleccionar, porHora, porAtleta, horasDe, horarioDe, textoHoraDatos, AVISO_HORARIOS };
+  // Eventos de la FAM con un formato distinto al habitual: solo están en el índice, con su enlace a la FAM.
+  const AVISO_ESPECIAL = 'Este evento tiene un formato distinto al habitual y no se puede mostrar aquí.';
+  const PORTADA_FAM = 'https://www.atletismomadrid.com/';
+  /** El enlace del evento si es de la web de la FAM; si no, la portada de la FAM. */
+  const enlaceFam = u => (/^https:\/\/(www\.)?atletismomadrid\.com\//.test(u || '') ? u : PORTADA_FAM);
+  /** Texto de una jornada en el selector. */
+  const opcionJornada = j => `${j.fecha} · ${j.nombre}${j.especial ? ' (formato especial)' : ''}`;
+
+  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, modoBoton, seleccionar, porHora, porAtleta, horasDe, horarioDe, textoHoraDatos, AVISO_HORARIOS, AVISO_ESPECIAL, enlaceFam, opcionJornada };
   if (typeof module !== 'undefined' && module.exports) module.exports = logica;
   if (typeof document === 'undefined') return;
 
@@ -145,7 +153,7 @@
   const recuperar = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const INCRUSTADA = window.JORNADA_INCRUSTADA || null;
 
-  const st = { jornada: null, filas: [], club: '', q: '', vista: 'hora' };
+  const st = { jornada: null, especial: null, indice: [], filas: [], club: '', q: '', vista: 'hora' };
 
   function leerHash() {
     const h = new URLSearchParams(location.hash.slice(1));
@@ -154,7 +162,8 @@
   function escribirHash() {
     if (INCRUSTADA) return;
     const h = new URLSearchParams();
-    if (st.jornada) h.set('j', st.jornada.id);
+    const abierta = st.jornada || st.especial;
+    if (abierta) h.set('j', abierta.id);
     if (st.club) h.set('club', st.club);
     if (st.q) h.set('q', st.q);
     if (st.vista !== 'hora') h.set('v', st.vista);
@@ -247,7 +256,34 @@
     }
   }
 
+  /** Activa o desactiva lo que solo tiene sentido con una jornada con datos (club, búsqueda, vistas y fichero). */
+  function conDatos(activo) {
+    ['club', 'q', 'v-hora', 'v-atleta'].forEach(id => { $(id).disabled = !activo; });
+    $('share').hidden = !activo;
+  }
+
+  /** Un evento con formato especial: sus datos del índice, el aviso y el enlace a la FAM. */
+  function mostrarEspecial(e) {
+    st.jornada = null;
+    st.especial = e;
+    st.filas = [];
+    conDatos(false);
+    document.title = e.nombre + ' · Planning';
+    $('j-name').textContent = e.nombre;
+    $('j-meta').textContent = [fechaLarga(e.fecha), e.lugar].filter(Boolean).join(' · ');
+    $('j-estado').textContent = 'Formato especial';
+    $('fuente').href = enlaceFam(e.fuente);
+    $('club').innerHTML = '';
+    $('summary').innerHTML = '';
+    $('omitidas').hidden = true;
+    $('list').innerHTML = `<div class="banner" role="status"><span class="i" aria-hidden="true">!</span><div>${esc(AVISO_ESPECIAL)} `
+      + `<a href="${esc(enlaceFam(e.fuente))}" target="_blank" rel="noopener">Consúltalo en la web de la FAM</a>.</div></div>`;
+    escribirHash();
+  }
+
   function mostrarJornada(j, pref) {
+    st.especial = null;
+    conDatos(true);
     st.jornada = j;
     st.filas = filasDe(j);
     document.title = j.nombre + ' · Planning';
@@ -323,6 +359,8 @@
   }
 
   async function abrirJornada(id, pref) {
+    const especial = st.indice.find(e => String(e.id) === String(id) && e.especial);
+    if (especial) { mostrarEspecial(especial); return; }
     try {
       mostrarJornada(await cargarJson('jornadas/' + encodeURIComponent(id) + '.json'), pref);
     } catch (e) {
@@ -348,7 +386,8 @@
       $('list').innerHTML = '<div class="empty">Todavía no hay jornadas disponibles.</div>';
       return;
     }
-    $('jornada').innerHTML = indice.map(j => `<option value="${esc(j.id)}">${esc(j.fecha)} · ${esc(j.nombre)}</option>`).join('');
+    st.indice = indice;
+    $('jornada').innerHTML = indice.map(j => `<option value="${esc(j.id)}">${esc(opcionJornada(j))}</option>`).join('');
     const id = indice.some(j => String(j.id) === pref.j) ? pref.j : String(indice[0].id);
     $('jornada').value = id;
     await abrirJornada(id, pref);

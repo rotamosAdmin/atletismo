@@ -500,6 +500,84 @@ def _generar_pdf(contenido):
     return generar_pdf(contenido)
 
 
+# --- aviso de un evento con formato especial (modo automático) -----------------------------------------
+
+def asunto_especial(evento):
+    return f"{evento['nombre']} ({evento['fecha']}): evento con formato especial"
+
+
+def cuerpo_especial(evento):
+    """Solo lo que dice la portada de la FAM (nombre, lugar, fecha y enlace): nunca datos de atletas."""
+    donde = ", ".join(x for x in (evento.get("lugar"), evento["fecha"]) if x)
+    return "\n".join([
+        f"La FAM ha publicado «{evento['nombre']}» ({donde}) en sus resultados en directo.",
+        "",
+        "Es un evento con un formato distinto al habitual: no se puede mostrar su información en el planning "
+        "ni preparar el aviso con las pruebas y los horarios de vuestros atletas.",
+        "",
+        "Consultadlo en la web de la FAM:",
+        evento["url"],
+        "",
+    ])
+
+
+def avisar_especial(evento, raiz, simular=False, enviar=None, mostrar=print, avisar=print):
+    """Avisa a todos los clubes suscritos (no se sabe cuáles participan) de un evento con formato especial.
+
+    Una sola vez por evento y club (registro ``<id>|<club>|especial``). Devuelve {enviados, omitidos,
+    fallidos} como ``avisar_clubes``; nunca lanza.
+    """
+    resultado = {"enviados": [], "omitidos": [], "fallidos": []}
+    raiz = Path(raiz)
+    try:
+        suscripciones = cargar_avisos(raiz / "avisos.json")
+    except AvisosNoValidos as e:
+        avisar(f"AVISO: no se envían avisos: {e}")
+        return resultado
+    ruta_registro = raiz / RUTA_REGISTRO
+    registro = leer_registro(ruta_registro)
+    config, sin_config = None, False
+    for s in suscripciones:
+        clave = f"{_clave_registro(evento['id'], s)}|especial"
+        if clave in registro:
+            resultado["omitidos"].append(s.nombres[0])
+            continue
+        destinos = ", ".join(s.emails + [f"{d} (copia oculta)" for d in s.cco])
+        if simular:
+            resultado["enviados"].append(s.nombres[0])
+            mostrar(f"Avisos (simulación): se enviaría el evento especial {evento['id']} a {s.nombres[0]} "
+                    f"-> {destinos}.")
+            continue
+        if sin_config:
+            resultado["fallidos"].append(s.nombres[0])
+            continue
+        try:
+            if config is None:
+                config = correo.cargar_config(raiz / "correo.json")
+            mensaje = correo.construir_mensaje_texto(config, s.emails, asunto_especial(evento),
+                                                     cuerpo_especial(evento), ocultos=s.cco)
+            (enviar or correo.enviar)(config, mensaje)
+        except correo.CorreoNoConfigurado as e:
+            sin_config = True
+            resultado["fallidos"].append(s.nombres[0])
+            avisar(f"AVISO: no se envía el aviso del evento especial {evento['id']}: {e}")
+            continue
+        except Exception as e:  # un club fallido no detiene a los demás
+            resultado["fallidos"].append(s.nombres[0])
+            avisar(f"AVISO: no se ha podido enviar el aviso del evento especial {evento['id']} a "
+                   f"{s.nombres[0]}: {type(e).__name__}: {correo.sin_secretos(e, config)}")
+            continue
+        registro[clave] = evento["fecha"]
+        escribir_registro(ruta_registro, registro)
+        resultado["enviados"].append(s.nombres[0])
+        mostrar(f"Avisos: evento especial {evento['id']} enviado a {s.nombres[0]} -> {destinos}.")
+    if resultado["enviados"] or resultado["fallidos"]:
+        mostrar(f"Avisos del evento especial {evento['id']}: {len(resultado['enviados'])} "
+                f"{'simulados' if simular else 'enviados'}, {len(resultado['omitidos'])} omitidos, "
+                f"{len(resultado['fallidos'])} fallidos.")
+    return resultado
+
+
 # --- aviso al servicio técnico si no se pueden leer los horarios --------------------------------------------
 
 def huella_error_horarios(horarios):
@@ -579,4 +657,71 @@ def avisar_soporte(jornada, raiz, simular=False, motivo_sin_envio="simulación",
     registro[clave] = huella
     escribir_registro(ruta_registro, registro)
     mostrar(f"Aviso técnico: enviado ({_direcciones(destinos)}).")
+    return "enviado"
+
+
+# --- aviso al servicio técnico si falla el modo automático ------------------------------------------------
+
+DESCRIPCION_FALLOS = {
+    "actualizacion": "No se ha podido actualizar el código de la copia dedicada del publicador.",
+    "publicacion": "No se ha podido publicar (commit o push) la pasada automática.",
+    "portada_no_reconocida": "No se reconoce la lista «Result. en Directo» de la portada de la FAM: "
+                             "puede haber cambiado la portada.",
+    "portada": "No se ha podido leer la portada de la FAM en 3 pasadas seguidas.",
+    "jornada": "No se ha podido leer una jornada de la FAM en 3 pasadas seguidas.",
+}
+
+
+def descripcion_fallo(clave):
+    causa, _, id_jornada = clave.partition(":")
+    texto = DESCRIPCION_FALLOS.get(causa, f"Fallo del modo automático ({causa}).")
+    return texto + (f" Jornada: {id_jornada}." if id_jornada else "")
+
+
+def asunto_fallo(clave):
+    causa, _, id_jornada = clave.partition(":")
+    return f"Fallo del modo automático: {causa}" + (f" (jornada {id_jornada})" if id_jornada else "")
+
+
+def cuerpo_fallo(clave, detalle, config=None):
+    """Texto del aviso técnico de un fallo del automático: la causa y el error. Nunca datos de atletas."""
+    return "\n".join([
+        descripcion_fallo(clave),
+        "",
+        f"Detalle: {correo.sin_secretos(detalle, config) if detalle else '(ver el registro del portátil)'}",
+        "",
+        "Mientras persista no se envían más correos por este fallo. Revisa el registro del día en "
+        ".automatico/ de la copia dedicada; las jornadas se pueden seguir publicando a mano.",
+        "",
+    ])
+
+
+def avisar_fallo(raiz, clave, detalle, simular=False, enviar=None, mostrar=print, avisar=print):
+    """Avisa al servicio técnico de un fallo del modo automático.
+
+    Devuelve ``"enviado"``, ``"simulado"`` o ``"fallido"`` (sin «soporte» o sin poder enviar: solo queda en
+    la salida). Nunca lanza. Quién decide si hay que avisar (una vez por fallo) es la pasada.
+    """
+    config = None
+    try:
+        config = correo.cargar_config(Path(raiz) / "correo.json")
+        destinos = correo.destinos_soporte(config)
+        if not destinos:
+            raise correo.CorreoNoConfigurado("falta «soporte» (direcciones del servicio técnico) en correo.json")
+    except correo.CorreoNoConfigurado as e:
+        avisar(f"AVISO: no se avisa al servicio técnico del fallo {clave!r}: {e}")
+        return "fallido"
+    if simular:
+        mostrar(f"Aviso técnico (simulación): se avisaría al servicio técnico del fallo {clave!r} "
+                f"({_direcciones(destinos)}).")
+        return "simulado"
+    try:
+        mensaje = correo.construir_mensaje_texto(config, destinos, asunto_fallo(clave),
+                                                 cuerpo_fallo(clave, detalle, config))
+        (enviar or correo.enviar)(config, mensaje)
+    except Exception as e:
+        avisar(f"AVISO: no se ha podido avisar al servicio técnico del fallo {clave!r}: "
+               f"{type(e).__name__}: {correo.sin_secretos(e, config)}")
+        return "fallido"
+    mostrar(f"Aviso técnico: enviado el fallo {clave!r} ({_direcciones(destinos)}).")
     return "enviado"

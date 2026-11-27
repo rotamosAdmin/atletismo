@@ -430,7 +430,8 @@ Antes de avisar a un club real, prueba con direcciones propias en `avisos.json`.
    Comprueba que la web muestra las jornadas.
 3. **`club.json`**: pon los nombres del club (ver arriba) y, si cambias de club, también
    `<meta name="club">` en `web/index.html`.
-4. **Cada jornada**: copia la URL del índice de la jornada en la web de resultados en directo de la
+4. **Cada jornada**: el [modo automático](#modo-automático) las publica solas de jueves a domingo. A
+   mano: copia la URL del índice de la jornada en la web de resultados en directo de la
    FAM (`…/resultadosDirecto/<id>/index.html`) y lanza `python -m fam <url> --publicar` la víspera
    (lista de salida) y otra vez al terminar (resultados), o lánzalo desde el móvil (ver
    [Publicar desde el móvil](#publicar-desde-el-móvil)). Comparte después el enlace de
@@ -558,6 +559,101 @@ git reset --hard origin/main                    # descarta el main local antiguo
 ```
 
 Si en la copia de trabajo solo tenías el `main` antiguo, basta con los dos últimos comandos.
+
+## Modo automático
+
+Una tarea programada del portátil publica sola las jornadas de la sección «Result. en Directo» de la
+portada de la FAM, sin indicar ningún id:
+
+```powershell
+python -m fam --descubrir [--programado] [--publicar] [--simular-avisos | --sin-avisos]
+```
+
+- **Cuándo**: de jueves a domingo, cada hora de 08:00 a 22:00 (hora de Madrid). Fuera de ese horario una
+  pasada programada no lee, publica ni envía nada.
+- **Qué jornadas**: las de ayer en adelante. Las sin finalizar de ayer, hoy y mañana se leen en cada pasada;
+  las demás, unas 3 veces al día (08, 14 y 20 h). Solo se leen los enlaces a `…/resultadosDirecto/<id>/index.html`.
+- **Eventos con formato especial** (otra página de la carpeta del evento, p. ej. `…/14069/index.php`): no se
+  leen. La web los muestra en la lista de jornadas con su nombre, lugar y fecha, el aviso de que no se pueden
+  mostrar y el enlace a la FAM, y todos los clubes de `avisos.json` reciben un correo con ese aviso, una sola
+  vez por evento (registro en `.avisos/enviados.json`).
+- **Una publicación por pasada**, con todas las jornadas que hayan cambiado (commit `Actualización
+  automática: <ids>`), y después los avisos, igual que a mano (solo a quien le cambie el contenido).
+- **Sin retirar jornadas en seguimiento**: una jornada 7 o más días posterior a otra en seguimiento se
+  aplaza (la salida lo indica) hasta que la anterior deje de seguirse.
+- **Fallos pasajeros**: si una lectura empeora lo publicado (el PDF de horarios deja de leerse, falta una
+  prueba ya publicada o una jornada nueva llega con errores), esa jornada no se publica ni se avisa; a la
+  tercera pasada seguida se publica tal como llegue.
+- **Aviso al servicio técnico** (`soporte` de `correo.json`) si falla la actualización del código o la
+  publicación, si la portada ya no tiene la lista, o si la portada o una jornada no se pueden leer en 3
+  pasadas seguidas. Un correo por fallo mientras persista; si se resuelve y vuelve, otro.
+- El estado de las pasadas está en `.automatico/estado.json` (ignorado por git; si falta o se corrompe,
+  se empieza de cero).
+
+**Límites**: los resultados del domingo publicados después de las 22:00 y las jornadas de lunes a
+miércoles no se actualizan solos (el jueves ya están fuera del seguimiento); se lanzan a mano. Con el
+portátil apagado o suspendido no hay pasadas ni aviso. Si una fecha errónea en la lista deja fuera una
+jornada, también se lanza a mano.
+
+### Probarlo sin publicar
+
+En `C:\publicador`, como `publicador`: muestra qué jornadas seguiría, cuáles aplazaría y qué avisos
+enviaría, sin commit, sin correos y sin tocar el estado. Escribe en `web/`, que la siguiente actualización
+del clon descarta.
+
+```powershell
+cd C:\publicador; .\.venv\Scripts\python -m fam --descubrir --simular-avisos
+```
+
+### `scripts/publicador.ps1`
+
+Lo usan la tarea programada (`-Programado`) y el workflow **Publicar jornada** (`-Id <id>`). Bajo el
+mutex `Global\fam-publicador` actualiza el clon a `origin/main`, instala las dependencias si
+`requirements.txt` ha cambiado y ejecuta `python -m fam`. Así una pasada y un lanzamiento desde el móvil
+nunca coinciden: la pasada se omite si hay otra publicación en curso, y el lanzamiento espera hasta 10
+minutos. Si una ejecución muere a medias, Windows libera el mutex. Un cambio del propio script se aplica
+en la ejecución siguiente; por eso, **la primera vez**, actualiza `C:\publicador` a mano antes de lanzar
+desde el móvil:
+
+```powershell
+cd C:\publicador; git fetch origin main; git checkout --force main; git reset --hard origin/main
+```
+
+### Tarea programada (una sola vez)
+
+PowerShell **como administrador** (pide la contraseña de `publicador`). La hora va sin zona horaria
+(`StartBoundary`) para que siga siendo las 08:00 con el cambio de hora:
+
+```powershell
+$accion = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File C:\publicador\scripts\publicador.ps1 -Programado' -WorkingDirectory 'C:\publicador'
+$disparador = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Thursday, Friday, Saturday, Sunday -At 08:00
+$disparador.StartBoundary = (Get-Date -Hour 8 -Minute 0 -Second 0).ToString('yyyy-MM-ddTHH:mm:ss')
+$disparador.Repetition = (New-ScheduledTaskTrigger -Once -At 08:00 -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration (New-TimeSpan -Hours 14 -Minutes 1)).Repetition
+$ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+$cred = Get-Credential publicador
+Register-ScheduledTask -TaskName 'FAM publicador automatico' -Action $accion -Trigger $disparador -Settings $ajustes -User $cred.UserName -Password $cred.GetNetworkCredential().Password
+```
+
+Con usuario y contraseña la tarea se ejecuta «tanto si el usuario inició sesión como si no». Si
+`Register-ScheduledTask` o la primera ejecución fallan por el tipo de inicio de sesión, da a `publicador`
+el derecho *Iniciar sesión como proceso por lotes* (`secpol.msc` → *Directivas locales* → *Asignación de
+derechos de usuario*). Comprobarla, ejecutarla ya y pausarla o reanudarla (como administrador):
+
+```powershell
+Get-ScheduledTaskInfo -TaskName 'FAM publicador automatico'    # NextRunTime: próxima pasada
+Start-ScheduledTask -TaskName 'FAM publicador automatico'      # una pasada ahora (fuera de horario no hace nada)
+Disable-ScheduledTask -TaskName 'FAM publicador automatico'    # pausar; el lanzamiento manual sigue funcionando
+Enable-ScheduledTask -TaskName 'FAM publicador automatico'     # reanudar
+```
+
+### Registro de las pasadas
+
+Cada pasada programada escribe en `C:\publicador\.automatico\registro-AAAA-MM-DD.log` lo leído,
+publicado, retenido, aplazado y enviado, y los errores (sin credenciales). Se conservan 14 días.
+
+```powershell
+Get-Content "C:\publicador\.automatico\registro-$(Get-Date -Format yyyy-MM-dd).log" -Tail 60
+```
 
 ## Avisos
 

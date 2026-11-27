@@ -82,6 +82,15 @@ def test_publicar_usa_el_runner_publicador_y_espera_a_comprobar():
     assert re.search(r"needs:\s*comprobar\b", job)
 
 
+def test_publicar_llama_al_script_del_publicador():
+    """El job usa el mismo script que la tarea programada (y su mutex), no sus propios pasos de git y pip."""
+    job = bloque_job(PUBLICAR.read_text(encoding="utf-8"), "publicar")
+    runs = "\n".join(bloques_run(job))
+    assert re.search(r"^\s*& \.\\scripts\\publicador\.ps1 -Id \$env:ID\b", runs, re.M)
+    assert not re.search(r"\bgit (reset|clean|fetch)\b|pip install|python -m fam", runs)
+    assert (PUBLICAR.parent.parent.parent / "scripts" / "publicador.ps1").exists()
+
+
 # Comprobación de los propios verificadores: deben detectar lo que vigilan.
 
 def test_detecta_entrada_interpolada_en_run():

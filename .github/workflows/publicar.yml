@@ -4,7 +4,8 @@ name: Publicar jornada
 #
 # La extracción NO puede hacerse en los runners de GitHub: la web de la FAM rechaza (403) sus IPs. Por eso
 # el job `publicar` se ejecuta en el portátil de casa (runner autoalojado, etiqueta `publicador`), que solo
-# hace conexiones de salida. Es equivalente a lanzar a mano `python -m fam <url> --publicar`.
+# hace conexiones de salida. Es equivalente a lanzar a mano `python -m fam <url> --publicar`, a través de
+# scripts/publicador.ps1 (el mismo que usa la tarea programada del modo automático).
 #
 # Reglas que no deben perderse (las vigila tests/test_workflows.py):
 # - El único disparador es `workflow_dispatch`: un runner propio nunca debe ejecutar código de un PR.
@@ -90,29 +91,11 @@ jobs:
     env:
       PYTHONUTF8: "1"
     steps:
-      - name: Actualizar el clon a origin/main
-        run: |
-          # PowerShell 5.1 trata como error lo que git escribe en stderr; se comprueba el código de salida.
-          $ErrorActionPreference = 'Continue'
-          git fetch origin main
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git checkout --force main
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git reset --hard origin/main
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # Quita restos no versionados de una ejecución anterior. Sin -x: no toca correo.json ni .avisos/.
-          git clean -fd
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # Los pasos siguientes usan el Python del entorno virtual del clon (y su git-filter-repo).
-          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path (Get-Location) '.venv\Scripts')
-
-      - name: Instalar dependencias
-        run: |
-          $ErrorActionPreference = 'Continue'
-          python -m pip install --quiet -r requirements.txt git-filter-repo
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Extraer y publicar
+      # Actualizar el clon, instalar dependencias si han cambiado y publicar lo hace scripts/publicador.ps1, el
+      # mismo que la tarea programada, bajo un mutex compartido con ella: si hay una pasada en curso, espera
+      # hasta 10 minutos. Se ejecuta la versión del script que tiene el clon; si la actualización la cambia, la
+      # nueva se usa en el lanzamiento siguiente.
+      - name: Actualizar, extraer y publicar
         env:
           ID: ${{ inputs.id }}
           SIMULAR: ${{ inputs.simular_avisos }}
@@ -122,9 +105,8 @@ jobs:
           # Defensa en profundidad: `comprobar` ya validó, pero el id se vuelve a comprobar antes de usarlo.
           if ($env:ID -notmatch '\A[0-9]+\z') { Write-Error 'El id debe contener solo dígitos.'; exit 1 }
           if ($env:SIMULAR -eq 'true' -and $env:SIN_AVISOS -eq 'true') { Write-Error 'Opciones de avisos excluyentes.'; exit 1 }
-          $url = "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/$($env:ID)/index.html"
-          $extra = @()
-          if ($env:SIMULAR -eq 'true') { $extra += '--simular-avisos' }
-          if ($env:SIN_AVISOS -eq 'true') { $extra += '--sin-avisos' }
-          python -m fam $url --publicar @extra
+          $extra = @{}
+          if ($env:SIMULAR -eq 'true') { $extra.SimularAvisos = $true }
+          if ($env:SIN_AVISOS -eq 'true') { $extra.SinAvisos = $true }
+          & .\scripts\publicador.ps1 -Id $env:ID @extra
           exit $LASTEXITCODE

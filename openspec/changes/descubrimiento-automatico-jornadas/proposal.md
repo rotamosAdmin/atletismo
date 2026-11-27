@@ -16,6 +16,8 @@ puede encontrarlas y actualizarlas sola.
   cambia.
 - Ante un fallo pasajero de la FAM no publica ni avisa de esa jornada hasta que se repite 3 pasadas.
 - Correo al servicio técnico si el automático falla.
+- Los eventos de la lista con un formato especial (no un `index.html` de resultados en directo) no se leen:
+  la web los muestra con un aviso y el enlace a la FAM, y los clubes suscritos reciben un correo con ese aviso.
 - El lanzamiento manual (móvil u ordenador) sigue disponible y no puede coincidir con una pasada.
 
 ## Capabilities
@@ -31,7 +33,7 @@ puede encontrarlas y actualizarlas sola.
 ## Impact
 
 - Código: módulo nuevo de descubrimiento y pasada en `fam/`, `fam/__main__.py`, `fam/avisos.py` (aviso
-  técnico), un script de PowerShell compartido con `.github/workflows/publicar.yml`, `.gitignore`, tests y
+  técnico y de eventos especiales), `fam/salida.py` y `web/app.js` (eventos especiales), un script de PowerShell compartido con `.github/workflows/publicar.yml`, `.gitignore`, tests y
   `README.md`.
 - Portátil: tarea programada nueva para el usuario del publicador. Debe estar encendido (tarea 1.6 de
   `publicar-desde-movil`, pendiente).

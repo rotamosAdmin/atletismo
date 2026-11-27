@@ -1,5 +1,5 @@
 /* Service worker: red primero para todo, caché para cuando no hay conexión (o la red no responde). */
-const VERSION = 'planning-v4';
+const VERSION = 'planning-v5';
 const ESTRUCTURA = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icon.svg'];
 const ESPERA_MS = 3000; // con una red que no responde, la estructura guardada se sirve tras esta espera
 

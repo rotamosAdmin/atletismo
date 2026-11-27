@@ -1,12 +1,13 @@
-"""Uso: python -m fam <url-del-indice-de-la-jornada>"""
+"""Uso: python -m fam <url-del-indice-de-la-jornada> | --descubrir [--programado]"""
 
 import argparse
 import os
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
-from . import avisos, descarga, reescritura
+from . import avisos, descarga, pasada, reescritura
 from .club import Club
 from .lector import Descargador, UrlNoValida, extraer_jornada, validar_url
 from .salida import (escribir_jornada, estado_jornada, fecha_de_convocatoria, jornadas_a_retirar,
@@ -68,47 +69,18 @@ def informar_horarios(jornada):
         print("  Horarios: el índice no enlaza ningún PDF")
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(prog="python -m fam", description="Extrae una jornada de la FAM.")
-    ap.add_argument("url", help="URL .../resultadosDirecto/<id>/index.html")
-    ap.add_argument("--raiz", default=str(RAIZ), help="carpeta del proyecto (por defecto, la del repo)")
-    ap.add_argument("--pausa", type=float, default=1.0, help="segundos entre peticiones (por defecto 1)")
-    ap.add_argument("--publicar", action="store_true",
-                    help="tras extraer, hace un único commit de web/ y git push, "
-                         "y envía los avisos por correo a los clubes de avisos.json")
-    grupo_avisos = ap.add_mutually_exclusive_group()
-    grupo_avisos.add_argument("--simular-avisos", action="store_true",
-                              help="muestra a quién se enviaría el aviso, sin enviar nada "
-                                   "(funciona también sin --publicar)")
-    grupo_avisos.add_argument("--sin-avisos", action="store_true",
-                              help="con --publicar, publica sin enviar avisos por correo")
-    args = ap.parse_args(argv)
-    raiz = Path(args.raiz)
+def leer_jornada(url, dir_web, club, obtener):
+    """Extrae la jornada de la FAM sin escribir nada (con la fecha de la convocatoria ya guardada, si la hay).
 
-    # La configuración se valida antes de leer la FAM: si no es válida no se hace ni se modifica nada.
-    try:
-        club = Club.cargar(raiz / "club.json")
-    except (OSError, ValueError) as e:
-        print(f"ERROR: configuración del club no válida ({raiz / 'club.json'}): {e}. "
-              "No se modifica ningún dato.", file=sys.stderr)
-        return 2
+    Lanza ``UrlNoValida`` o el error de lectura."""
+    anterior = fecha_de_convocatoria(dir_web, validar_url(url))
+    return extraer_jornada(url, obtener=obtener, avisar=avisar, club=club, fecha_conocida=anterior)
 
-    dir_web = raiz / "web"
-    try:
-        anterior = fecha_de_convocatoria(dir_web, validar_url(args.url))
-        jornada = extraer_jornada(args.url, obtener=Descargador(args.pausa), avisar=avisar, club=club,
-                                  fecha_conocida=anterior)
-    except UrlNoValida as e:
-        print(f"ERROR: {e}", file=sys.stderr)
-        return 2
-    except Exception as e:
-        print(f"ERROR: no se ha podido leer la jornada: {type(e).__name__}: {e}", file=sys.stderr)
-        return 1
 
-    if not jornada["pruebas"]:
-        print("ERROR: no se ha podido leer ninguna prueba; no se modifica ningún dato.", file=sys.stderr)
-        return 1
+def escribir_y_resumir(jornada, dir_web, club):
+    """Escribe los datos públicos y el fichero compartible de la jornada y muestra el resumen.
 
+    Devuelve los datos públicos, o None si con el alcance «club» no hay nada que publicar."""
     publicos = escribir_jornada(jornada, dir_web, club)
     ruta_descarga = descarga.generar(publicos, dir_web) if publicos else None
     estado = publicos["estado"] if publicos else estado_jornada(jornada)
@@ -138,19 +110,93 @@ def main(argv=None):
     else:
         print(f"  Publicado (alcance {club.alcance}): nada (0 de {len(jornada['pruebas'])} pruebas, "
               f"0 de {atletas} atletas)")
+    return publicos
 
+
+def avisar_jornada(jornada, raiz, simular=False, sin_avisos=False):
+    """Avisos de una jornada ya publicada: a los clubes y, si fallan los horarios, al servicio técnico.
+
+    Un fallo de correo no cambia el resultado: la publicación ya está hecha."""
+    if not sin_avisos:
+        avisos.avisar_clubes(jornada, raiz, simular=simular, avisar=avisar)
+    # El fallo de los horarios se comunica al servicio técnico aunque no haya clubes suscritos ni la jornada
+    # esté en lista de salida; con --simular-avisos o --sin-avisos solo se muestra que se le habría avisado.
+    avisos.avisar_soporte(jornada, raiz, simular=simular or sin_avisos,
+                          motivo_sin_envio="sin avisos" if sin_avisos else "simulación", avisar=avisar)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="python -m fam", description="Extrae una jornada de la FAM.")
+    ap.add_argument("url", nargs="?", help="URL .../resultadosDirecto/<id>/index.html")
+    ap.add_argument("--descubrir", action="store_true",
+                    help="modo automático: lee las jornadas de la portada de la FAM (sin indicar URL)")
+    ap.add_argument("--programado", action="store_true",
+                    help="con --descubrir, aplica el horario (jueves a domingo, 08:00-22:59) y la "
+                         "frecuencia de lectura de las pasadas programadas")
+    ap.add_argument("--informar-fallo", choices=sorted(pasada.CAUSAS_EXTERNAS),
+                    help="avisa al servicio técnico de un fallo del modo automático ajeno a Python "
+                         "(lo usa scripts/publicador.ps1)")
+    ap.add_argument("--detalle", default="", help="con --informar-fallo, el texto del error")
+    ap.add_argument("--raiz", default=str(RAIZ), help="carpeta del proyecto (por defecto, la del repo)")
+    ap.add_argument("--pausa", type=float, default=1.0, help="segundos entre peticiones (por defecto 1)")
+    ap.add_argument("--publicar", action="store_true",
+                    help="tras extraer, hace un único commit de web/ y git push, "
+                         "y envía los avisos por correo a los clubes de avisos.json")
+    grupo_avisos = ap.add_mutually_exclusive_group()
+    grupo_avisos.add_argument("--simular-avisos", action="store_true",
+                              help="muestra a quién se enviaría el aviso, sin enviar nada "
+                                   "(funciona también sin --publicar)")
+    grupo_avisos.add_argument("--sin-avisos", action="store_true",
+                              help="con --publicar, publica sin enviar avisos por correo")
+    args = ap.parse_args(argv)
+    raiz = Path(args.raiz)
+
+    if sum(bool(x) for x in (args.url, args.descubrir, args.informar_fallo)) != 1:
+        ap.error("indica una URL, --descubrir o --informar-fallo (solo uno)")
+    if args.programado and not args.descubrir:
+        ap.error("--programado solo vale con --descubrir")
+    if args.informar_fallo:
+        return pasada.informar_fallo(raiz, args.informar_fallo, args.detalle, simular=args.simular_avisos,
+                                     avisar=avisar)
+
+    # La configuración se valida antes de leer la FAM: si no es válida no se hace ni se modifica nada.
+    try:
+        club = Club.cargar(raiz / "club.json")
+    except (OSError, ValueError) as e:
+        print(f"ERROR: configuración del club no válida ({raiz / 'club.json'}): {e}. "
+              "No se modifica ningún dato.", file=sys.stderr)
+        return 2
+
+    if args.descubrir:
+        return pasada.ejecutar(
+            raiz, club, obtener=Descargador(args.pausa), ahora=datetime.now(timezone.utc),
+            programado=args.programado, publicar=args.publicar, simular=args.simular_avisos,
+            sin_avisos=args.sin_avisos, operaciones=pasada.Operaciones(
+                leer=leer_jornada, escribir=escribir_y_resumir, publicar=publicar,
+                avisar_jornada=avisar_jornada, avisar=avisar))
+
+    dir_web = raiz / "web"
+    try:
+        jornada = leer_jornada(args.url, dir_web, club, Descargador(args.pausa))
+    except UrlNoValida as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:
+        print(f"ERROR: no se ha podido leer la jornada: {type(e).__name__}: {e}", file=sys.stderr)
+        return 1
+
+    if not jornada["pruebas"]:
+        print("ERROR: no se ha podido leer ninguna prueba; no se modifica ningún dato.", file=sys.stderr)
+        return 1
+
+    publicos = escribir_y_resumir(jornada, dir_web, club)
+    estado = publicos["estado"] if publicos else estado_jornada(jornada)
     mensaje = f"Jornada {jornada['id']}: {jornada['nombre']} ({estado})"
     _salida_actions(mensaje=mensaje, jornada=jornada["id"])
     codigo = publicar(raiz, mensaje, jornada["fecha"]) if args.publicar else 0
     # El aviso va después de publicar y solo si se ha publicado bien (también con "sin cambios").
-    # Un fallo de correo no cambia el código de salida: la publicación ya está hecha.
-    if codigo == 0 and not args.sin_avisos and (args.publicar or args.simular_avisos):
-        avisos.avisar_clubes(jornada, raiz, simular=args.simular_avisos, avisar=avisar)
-    # El fallo de los horarios se comunica al servicio técnico aunque no haya clubes suscritos ni la jornada
-    # esté en lista de salida; con --simular-avisos o --sin-avisos solo se muestra que se le habría avisado.
     if codigo == 0 and (args.publicar or args.simular_avisos):
-        avisos.avisar_soporte(jornada, raiz, simular=args.simular_avisos or args.sin_avisos,
-                              motivo_sin_envio="sin avisos" if args.sin_avisos else "simulación", avisar=avisar)
+        avisar_jornada(jornada, raiz, simular=args.simular_avisos, sin_avisos=args.sin_avisos)
     return codigo
 
 

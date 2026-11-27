@@ -90,6 +90,15 @@ las 08:00, repetida cada hora hasta las 22:00 incluidas; iniciar lo antes posibl
 equipo, no iniciar una segunda instancia y detener a los 30 minutos. El usuario necesita el derecho «iniciar
 sesión como proceso por lotes».
 
+### 10. Eventos con formato especial
+Son los enlaces de la lista a otra página de la carpeta del evento (`…/resultadosDirecto/<id>/index.php`). De
+la portada solo se toman nombre, lugar y fecha; no se descargan. Se guardan como una entrada del índice con
+`"especial": true` y `"fuente"` (la URL de la FAM), sin `jornadas/<id>.json` ni fichero compartible, de modo
+que la retención y el horizonte los tratan como a cualquier jornada y no hay commit si nada cambia. La web,
+al elegirlos, muestra el aviso y el enlace en lugar del planning. El correo va a todos los clubes suscritos
+(no se sabe cuáles participan), una vez por evento y club (registro de envíos `<id>|<club>|especial`), y solo
+tras publicar bien. No contiene datos de atletas.
+
 ## Risks / Trade-offs
 
 - **Se envían correos sin revisión humana** → retención de lecturas dudosas, un aviso por cambio y solo en

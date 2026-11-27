@@ -211,6 +211,25 @@ def escribir_jornada(jornada, dir_web, club=None):
     return publicos
 
 
+def escribir_especial(evento, dir_web):
+    """Añade o actualiza en web/jornadas/index.json un evento con formato especial (sin datos propios).
+
+    La entrada lleva ``especial`` y ``fuente`` (su página en la FAM) para que la web muestre el aviso y el
+    enlace. Devuelve True si el índice ha cambiado.
+    """
+    ruta_indice = Path(dir_web) / "jornadas" / "index.json"
+    indice = json.loads(ruta_indice.read_text(encoding="utf-8")) if ruta_indice.exists() else []
+    entrada = {"id": str(evento["id"]), "nombre": evento["nombre"], "lugar": evento.get("lugar") or "",
+               "fecha": evento["fecha"], "especial": True, "fuente": evento["url"]}
+    if entrada in indice:
+        return False
+    indice = [e for e in indice if str(e["id"]) != entrada["id"]]
+    indice.append(entrada)
+    indice.sort(key=_clave_orden, reverse=True)
+    _escribir_json(ruta_indice, indice)
+    return True
+
+
 # --- retención: solo la última semana -----------------------------------------------------------------
 
 DIAS_RETENCION = 7

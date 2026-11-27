@@ -192,3 +192,15 @@ test('El aviso de error de horarios es el mismo que el del correo', () => {
 test('Sin una hora válida no hay texto', () => {
   for (const v of ['', undefined, null, 'ayer']) assert.strictEqual(L.textoHoraDatos(v), '');
 });
+
+test('Evento con formato especial: texto en el selector y enlace solo a la web de la FAM', () => {
+  assert.strictEqual(L.opcionJornada({ fecha: '28/11/2026', nombre: 'I Cross Ciudad de Alcorcón', especial: true }),
+    '28/11/2026 · I Cross Ciudad de Alcorcón (formato especial)');
+  assert.strictEqual(L.opcionJornada({ fecha: '29/11/2026', nombre: 'Reunión FAM 6' }), '29/11/2026 · Reunión FAM 6');
+  const fam = 'https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14069/index.php';
+  assert.strictEqual(L.enlaceFam(fam), fam);
+  for (const otro of ['javascript:alert(1)', 'https://atletismomadrid.com.otra.web/x', 'http://www.atletismomadrid.com/', '', undefined]) {
+    assert.strictEqual(L.enlaceFam(otro), 'https://www.atletismomadrid.com/');
+  }
+  assert.match(L.AVISO_ESPECIAL, /formato distinto al habitual/);
+});
