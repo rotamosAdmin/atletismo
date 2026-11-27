@@ -131,6 +131,9 @@ antiguo. Consecuencias:
 La dirección guarda la jornada, el club y la búsqueda (`#j=14036&club=…`), así que se puede compartir
 un enlace ya filtrado.
 
+**Versión al día**: con conexión se usa siempre lo publicado (web y datos). Lo guardado en el móvil solo
+sirve sin conexión o, para la web, si la red tarda más de unos segundos en responder.
+
 **Sin conexión**: después de abrir la web con conexión, el móvil guarda la web y las jornadas abiertas.
 Si el día de la jornada no hay acceso (p. ej. bloqueos durante los partidos de LaLiga), la web sigue
 funcionando con los últimos datos descargados y lo indica en la cabecera. En Android/iPhone se puede
