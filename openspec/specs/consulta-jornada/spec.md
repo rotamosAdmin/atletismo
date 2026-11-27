@@ -189,15 +189,19 @@ El fichero que se comparte o se descarga MUST tener un nombre reconocible por qu
 - **THEN** el fichero se llama «jornada-14036.html»
 
 ### Requirement: Horarios de calentamiento, cámara y pista
-Cuando un grupo tenga horarios, la web MUST mostrarlos junto a él: acceso a calentamiento, cámara de llamadas, acceso a pista e inicio, con la hora de inicio resaltada. MUST mostrarlos una vez por grupo en la vista por hora y, en la vista por atleta, para cada prueba de cada atleta.
+Cuando un grupo tenga horarios, la web MUST mostrarlos junto a él: acceso a calentamiento, cámara de llamadas, acceso a pista e inicio o, si su convocatoria solo da esas dos, acceso e inicio, con la hora de inicio resaltada. MUST mostrarlos una vez por grupo en la vista por hora y, en la vista por atleta, para cada prueba de cada atleta.
 
 #### Scenario: Vista por hora
 - **WHEN** se muestra "800m Femenino - Serie 2" con calentamiento 15:24, cámara 15:54, pista 15:59 e inicio 16:04
 - **THEN** la tarjeta del grupo muestra una sola vez las cuatro horas, con el inicio resaltado, antes de la lista de atletas
 
+#### Scenario: Grupo con acceso e inicio
+- **WHEN** se muestra un grupo con acceso 09:30 e inicio 10:00
+- **THEN** la tarjeta muestra «Acceso» 09:30 e «Inicio» 10:00, con el inicio resaltado, y la hora del grupo es las 10:00
+
 #### Scenario: Vista por atleta
 - **WHEN** en la vista por atleta una atleta tiene dos pruebas con horarios
-- **THEN** cada una de sus pruebas muestra sus cuatro horas
+- **THEN** cada una de sus pruebas muestra sus horas
 
 #### Scenario: Fichero compartible
 - **WHEN** se abre el fichero único de una jornada con horarios
@@ -205,7 +209,7 @@ Cuando un grupo tenga horarios, la web MUST mostrarlos junto a él: acceso a cal
 
 #### Scenario: Pantalla estrecha
 - **WHEN** se muestran los horarios en un móvil de 360 px de ancho
-- **THEN** las cuatro horas y sus etiquetas se leen completas, sin desplazamiento horizontal
+- **THEN** las horas y sus etiquetas se leen completas, sin desplazamiento horizontal
 
 ### Requirement: Horarios no disponibles
 Cuando un grupo no tenga horarios porque no se han podido identificar, la web MUST mostrar en su lugar «Horarios específicos no disponibles», con un aspecto que lo distinga del resto de la tarjeta. Cuando no se haya podido leer el PDF de la FAM, MUST mostrar al inicio de la lista «Error conectando con la Federación, recomendada verificación manual», sin repetir la marca en cada grupo.

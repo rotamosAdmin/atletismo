@@ -85,11 +85,15 @@ El sistema MUST enviar un correo independiente por club, con un PDF que contenga
 - **THEN** cada uno recibe su propio correo con su propio PDF, y ninguno ve la dirección del otro
 
 ### Requirement: Un solo aviso por jornada y club
-El sistema MUST NOT reenviar el aviso a un club si el contenido de su PDF no ha cambiado desde el último envío para esa jornada, y MUST volver a enviarlo si ha cambiado alguna hora, horario de calentamiento, cámara o pista, prueba, atleta, calle, orden o MI del club, o si el aviso pasa a llevar o a dejar de llevar el error de lectura de horarios.
+El sistema MUST NOT reenviar el aviso a un club si el contenido de su PDF no ha cambiado desde el último envío para esa jornada, y MUST volver a enviarlo si ha cambiado la fecha de la jornada o alguna hora, horario de acceso, calentamiento, cámara o pista, prueba, atleta, calle, orden o MI del club, o si el aviso pasa a llevar o a dejar de llevar el error de lectura de horarios.
 
 #### Scenario: Relanzar con resultados
 - **WHEN** se ha enviado el aviso de una jornada y se vuelve a publicar la misma jornada con resultados
 - **THEN** no se envía ningún correo, porque el contenido del PDF no ha cambiado
+
+#### Scenario: Cambio de fecha
+- **WHEN** se ha enviado el aviso de una jornada con fecha 02/12/2026 y, al volver a publicarla, su fecha es 28/11/2026
+- **THEN** el club recibe un nuevo correo con la fecha 28/11/2026
 
 #### Scenario: Cambio de hora o de atletas
 - **WHEN** se ha enviado el aviso de una jornada y, al volver a publicarla, cambia la hora de una prueba o se añade un atleta del club
@@ -190,11 +194,15 @@ El PDF MUST llevar en el pie de todas las páginas el número de página y el to
 - **THEN** lleva en el pie "Página 1 de 1" y no lleva cabecera
 
 ### Requirement: Horarios en el aviso
-Para cada grupo del club que tenga horarios, el PDF y el cuerpo del correo (en texto plano y en HTML) MUST mostrar acceso a calentamiento, cámara de llamadas, acceso a pista e inicio, con el mismo contenido en los tres.
+Para cada grupo del club que tenga horarios, el PDF y el cuerpo del correo (en texto plano y en HTML) MUST mostrar acceso a calentamiento, cámara de llamadas, acceso a pista e inicio o, si su convocatoria solo da esas dos, acceso e inicio, con el mismo contenido en los tres.
 
 #### Scenario: Grupo con horarios
 - **WHEN** un club tiene atletas en "800m Femenino - Serie 2" con calentamiento 15:24, cámara 15:54, pista 15:59 e inicio 16:04
 - **THEN** el PDF, el HTML y el texto del correo muestran esas cuatro horas bajo ese grupo
+
+#### Scenario: Grupo con acceso e inicio
+- **WHEN** un club tiene atletas en un grupo con acceso 09:30 e inicio 10:00
+- **THEN** el PDF, el HTML y el texto del correo muestran «Acceso» 09:30 e «Inicio» 10:00 bajo ese grupo, y 10:00 como hora del grupo
 
 #### Scenario: Mismos datos en el PDF y en el correo
 - **WHEN** se genera el aviso de un club con horarios
