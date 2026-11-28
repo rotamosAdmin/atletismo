@@ -24,11 +24,19 @@
   "extraido_en": "2026-11-27T10:33:17+00:00"
  },
  {
+  "id": "14069",
+  "nombre": "I Cross Ciudad de Alcorcón",
+  "lugar": "Alcorcón",
+  "fecha": "28/11/2026",
+  "especial": true,
+  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14069/index.php"
+ },
+ {
   "id": "14042",
   "nombre": "Reunión FAM 5 Gallur",
   "lugar": "Madrid - Gallur",
   "fecha": "28/11/2026",
-  "estado": "Lista de salida",
-  "extraido_en": "2026-11-27T11:00:39+00:00"
+  "estado": "En curso",
+  "extraido_en": "2026-11-28T15:25:38+00:00"
  }
 ]
