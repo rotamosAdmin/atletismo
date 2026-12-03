@@ -203,7 +203,9 @@ def test_simulacion_sin_efectos(repo, base, capsys):
 
 
 def test_python_m_fam_descubrir_simular(repo, base, monkeypatch, capsys):
-    fam = Fam(portada(("14037", "28/11")), {"14037": jornada(base, "14037", "28/11/2026")})
+    # python -m fam usa la hora real: la jornada es de hoy para que siempre esté en seguimiento
+    hoy = a.hoy_en_madrid(datetime.now(a.MADRID))
+    fam = Fam(portada(("14037", f"{hoy:%d/%m}")), {"14037": jornada(base, "14037", f"{hoy:%d/%m/%Y}")})
     monkeypatch.setattr(cli, "Descargador", lambda pausa: fam)
     monkeypatch.setattr(cli, "leer_jornada", fam.leer)
     monkeypatch.setattr(cli.avisos, "avisar_clubes", lambda *a, **k: print("avisos clubes simulados"))
