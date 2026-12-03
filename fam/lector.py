@@ -41,6 +41,10 @@ class UrlNoValida(ValueError):
     pass
 
 
+class NoEsUnPdf(ValueError):
+    """Lo descargado no empieza como un PDF (por ejemplo, una página web)."""
+
+
 class EstructuraDesconocida(ValueError):
     pass
 
@@ -277,11 +281,27 @@ def _leer_atleta(celdas, columnas, reparaciones):
     return atleta
 
 
+def _comprobar_pdf(datos):
+    """Lanza ``NoEsUnPdf`` si los datos no llevan la cabecera ``%PDF-`` en sus primeros 1024 bytes."""
+    inicio = datos[:1024]
+    if b"%PDF-" in inicio:
+        return
+    texto = inicio.lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+    if not texto:
+        parece = "está vacía"
+    elif b"<html" in texto or b"<!doctype html" in texto or b"<body" in texto:
+        parece = "parece una página HTML"
+    else:
+        parece = f"empieza por {inicio[:16]!r}"
+    raise NoEsUnPdf(f"la respuesta no es un PDF: {parece}")
+
+
 def _leer_horarios(indice, url, pruebas, obtener_bytes, club, avisar):
     """Lee la convocatoria: escribe ``grupo["horario"]`` en las pruebas y devuelve (estado, fecha).
 
     Estados: ``no_publicado`` (el índice no enlaza ningún PDF), ``error`` (no se ha podido descargar
-    o leer), ``ok`` (con el informe de grupos identificados) y ``sin_leer`` (hay enlace, pero el
+    o leer; ``tipo`` es ``enlace``, ``descarga``, ``formato`` si lo descargado no es un PDF, ``pdf`` si
+    es un PDF que no se abre o ``plantilla`` si no tiene una tabla de horarios reconocible), ``ok`` (con el informe de grupos identificados) y ``sin_leer`` (hay enlace, pero el
     descargador no sabe bajar PDF; no se publica). La fecha es la de la convocatoria, o
     None; se obtiene aunque la tabla de horarios no se entienda. Un fallo del PDF nunca interrumpe la
     extracción; la falta de la librería de PDF sí (es un problema local, no de la Federación).
@@ -300,6 +320,8 @@ def _leer_horarios(indice, url, pruebas, obtener_bytes, club, avisar):
     tipo, fecha = "descarga", None
     try:
         datos = obtener_bytes(destino)
+        tipo = "formato"
+        _comprobar_pdf(datos)
         tipo = "pdf"
         fecha = leer_fecha(datos)
         filas = leer_pdf(datos)
@@ -307,7 +329,7 @@ def _leer_horarios(indice, url, pruebas, obtener_bytes, club, avisar):
         raise
     except PlantillaDesconocida as e:
         tipo, mensaje = "plantilla", str(e)
-    except PdfIlegible as e:
+    except (NoEsUnPdf, PdfIlegible) as e:
         mensaje = str(e)
     except Exception as e:  # descarga fallida, 404, tiempo agotado o un PDF que la librería no entiende
         mensaje = f"{type(e).__name__}: {e}"

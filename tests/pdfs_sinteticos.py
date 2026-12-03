@@ -20,11 +20,20 @@ CABECERAS_CUATRO = [
     (142, 177, "Acceso a"), (155, 186, "Pista"),
     (192, 180, "Inicio"), (243, 180, "Prueba"), (423, 180, "Serie"),
 ]
+# cabecera de la convocatoria de 14058: etiquetas en dos líneas, con «Inicio» más arriba que «Prueba»
+CABECERAS_DOS_LINEAS = [
+    (30, 180, "Calentamiento"),
+    (92, 175, "Cámara"), (92, 184, "Llamadas"),
+    (142, 175, "Acceso"), (142, 184, "pista"),
+    (192, 175, "Inicio"), (192, 184, "prueba"),
+    (243, 180, "Prueba"), (423, 180, "Serie"),
+]
 CABECERAS_DOS = [(86, 180, "Acceso"), (136, 180, "Inicio"), (187, 180, "Prueba"), (367, 180, "Serie")]
 
 # plantilla sin ninguno de los dos juegos de columnas: solo «Inicio»
 SOLO_INICIO = {"inicio": (133, 183), "prueba": (183, 363), "serie": (363, 413)}
 PLANTILLAS = {"cuatro": (CUATRO, CABECERAS_CUATRO), "dos": (DOS, CABECERAS_DOS),
+              "dos_lineas": (CUATRO, CABECERAS_DOS_LINEAS),
               "inicio": (SOLO_INICIO, CABECERAS_DOS[1:])}
 
 

@@ -69,6 +69,28 @@ def horarios_publicados(jornada):
     return estado if estado in ("ok", "error") else None
 
 
+# Tipo de error de la extracción -> caso que se publica (``horarios_error``).
+PDF_NO_ACCESIBLE = "pdf_no_accesible"
+DOCUMENTO_NO_RECONOCIDO = "documento_no_reconocido"
+PDF_NO_RECONOCIDO = "pdf_no_reconocido"
+CASOS_ERROR_HORARIOS = {"enlace": PDF_NO_ACCESIBLE, "descarga": PDF_NO_ACCESIBLE,
+                        "formato": DOCUMENTO_NO_RECONOCIDO,
+                        "pdf": PDF_NO_RECONOCIDO, "plantilla": PDF_NO_RECONOCIDO}
+
+
+def error_horarios_publicado(jornada):
+    """Caso que ha impedido leer los horarios cuando ``horarios_publicados`` es «error», o None.
+
+    Sin enlace o con un tipo desconocido es «PDF no accesible». Nunca el tipo ni el mensaje del error.
+    """
+    if horarios_publicados(jornada) != "error":
+        return None
+    horarios = jornada.get("horarios") or {}
+    if horarios.get("estado") == "no_publicado":
+        return PDF_NO_ACCESIBLE
+    return CASOS_ERROR_HORARIOS.get(horarios.get("tipo"), PDF_NO_ACCESIBLE)
+
+
 def filtrar_por_club(jornada, club):
     """Copia de la jornada solo con los atletas del club propio, si el alcance es «club».
 
@@ -97,6 +119,7 @@ def datos_publicos(jornada, club=None):
     """
     estado = estado_jornada(jornada)
     horarios = horarios_publicados(jornada)
+    error_horarios = error_horarios_publicado(jornada)
     jornada = {**filtrar_por_club(jornada, club), "omitidas": jornada["omitidas"]}
     return {
         "id": jornada["id"],
@@ -112,6 +135,8 @@ def datos_publicos(jornada, club=None):
         # del error. Con alcance «club» permite marcar los grupos sin horarios aunque ningún otro grupo
         # publicado los tenga.
         **({"horarios": horarios} if horarios else {}),
+        # Con «error», el caso: pdf_no_accesible, documento_no_reconocido o pdf_no_reconocido.
+        **({"horarios_error": error_horarios} if error_horarios else {}),
         "pruebas": [
             {
                 "evento": p["evento"],

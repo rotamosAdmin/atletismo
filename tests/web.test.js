@@ -180,13 +180,27 @@ test('La hora de los datos es la de Madrid en un dispositivo con otra zona horar
   }
 });
 
-test('El aviso de error de horarios es el mismo que el del correo', () => {
+test('Los avisos de error de horarios son los mismos que los del correo', () => {
   const python = execFileSync(process.env.PYTHON || 'python',
-    ['-c', 'import sys; from fam.avisos import AVISO_ERROR_HORARIOS as a; sys.stdout.buffer.write(a.encode())'],
+    ['-c', 'import sys, json; from fam.avisos import AVISOS_ERROR_HORARIOS as a; '
+      + 'sys.stdout.buffer.write(json.dumps(a, ensure_ascii=False).encode())'],
     { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
-  assert.strictEqual(L.AVISO_HORARIOS, python);
-  assert.strictEqual(L.AVISO_HORARIOS,
-    'Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior');
+  assert.deepStrictEqual(L.AVISOS_HORARIOS, JSON.parse(python));
+  assert.strictEqual(Object.keys(L.AVISOS_HORARIOS).length, 3);
+});
+
+test('El aviso de error de horarios depende del caso publicado', () => {
+  const texto = m => `Error verificando horarios de cámara de llamada (${m}), recomendada verificación manual posterior`;
+  assert.strictEqual(L.avisoHorarios({ horarios: 'error', horarios_error: 'pdf_no_accesible' }), texto('PDF no accesible'));
+  assert.strictEqual(L.avisoHorarios({ horarios: 'error', horarios_error: 'documento_no_reconocido' }),
+    texto('formato de documento no reconocido'));
+  assert.strictEqual(L.avisoHorarios({ horarios: 'error', horarios_error: 'pdf_no_reconocido' }),
+    texto('formato del PDF no reconocido'));
+  // datos publicados antes del cambio (o un caso desconocido): el de PDF no accesible
+  for (const j of [{ horarios: 'error' }, { horarios: 'error', horarios_error: 'otro' },
+    { horarios: 'error', horarios_error: 'toString' }]) {
+    assert.strictEqual(L.avisoHorarios(j), texto('PDF no accesible'));
+  }
 });
 
 test('Sin una hora válida no hay texto', () => {

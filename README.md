@@ -211,18 +211,21 @@ preferible no mostrar nada que una hora equivocada.
 |---|---|---|
 | Grupo con alguna hora | Tira con las horas que haya, con el inicio resaltado | La misma tira bajo cada grupo |
 | Grupo sin ninguna hora | «Horarios específicos no disponibles» en ese grupo | La misma marca (recuadro con «(!)», visible también impreso en blanco y negro) |
-| No se puede leer el PDF, o la jornada no enlaza ninguno | «Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior» al inicio | El mismo aviso al principio; el resto del aviso sale igual |
+| La jornada no enlaza ningún PDF, el enlace no es válido o la descarga falla (404, bloqueo de la FAM, tiempo agotado) | «Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior» al inicio | El mismo aviso al principio; el resto del aviso sale igual |
+| El enlace responde, pero con algo que no es un PDF (una página web, un `.php`) | «Error verificando horarios de cámara de llamada (formato de documento no reconocido), recomendada verificación manual posterior» al inicio | Ídem |
+| Se descarga un PDF, pero no se abre o no tiene una tabla de horarios reconocible | «Error verificando horarios de cámara de llamada (formato del PDF no reconocido), recomendada verificación manual posterior» al inicio | Ídem |
 
 - La ejecución resume lo leído: `Horarios: 33 de 33 grupos identificados (PDF gallur_….pdf)` y, uno a uno, los
   grupos sin horarios o con horas incompletas, con el motivo. Los del **club propio** salen como `AVISO`.
 - La ejecución lista además cada grupo cuya hora de inicio se ha sustituido (la anterior y la nueva) y las
   columnas de hora que no tenga la tabla. Si la FAM cambiara el título de una columna, esa hora dejaría de
   verse y solo lo delataría este aviso.
-- Una tabla sin columna «Inicio», «Prueba» o de grupo o serie cuenta como PDF no legible.
+- Una tabla se reconoce por su cabecera: «Prueba» y «Serie» o «Grupo» en la misma línea; las demás
+  etiquetas pueden ocupar una o varias líneas. Una tabla sin columna «Inicio» cuenta como PDF no reconocido.
 - Si el PDF falla (enlace, descarga, formato o plantilla) o la FAM no lo enlaza, la jornada **se publica
   igualmente** sin horarios y con las horas de la FAM, también las que una ejecución anterior hubiera
-  sustituido (la [fecha](#fecha-de-la-jornada), en cambio, se conserva). El aviso es el mismo en todos los
-  casos.
+  sustituido (la [fecha](#fecha-de-la-jornada), en cambio, se conserva). Los datos publicados dicen cuál
+  de los tres casos ha sido (`horarios_error`), sin el detalle técnico.
 - Si la FAM corrige el PDF, basta con volver a lanzar la jornada: la web se actualiza y, mientras la
   jornada esté en lista de salida, el aviso se **reenvía completo** a los clubes cuyo contenido haya cambiado
   (también cuando pasa a llevar, o a dejar de llevar, el aviso de error, o cuando cambia su texto).

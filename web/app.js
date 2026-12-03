@@ -128,8 +128,16 @@
       { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
 
-  // El mismo texto que AVISO_ERROR_HORARIOS en fam/avisos.py (lo comprueba tests/web.test.js).
-  const AVISO_HORARIOS = 'Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior';
+  // Caso publicado (horarios_error) -> texto del aviso. Los mismos textos que AVISOS_ERROR_HORARIOS en
+  // fam/avisos.py (lo comprueba tests/web.test.js).
+  const AVISOS_HORARIOS = {
+    pdf_no_accesible: 'Error verificando horarios de cámara de llamada (PDF no accesible), recomendada verificación manual posterior',
+    documento_no_reconocido: 'Error verificando horarios de cámara de llamada (formato de documento no reconocido), recomendada verificación manual posterior',
+    pdf_no_reconocido: 'Error verificando horarios de cámara de llamada (formato del PDF no reconocido), recomendada verificación manual posterior',
+  };
+  /** Texto del aviso de error de horarios de una jornada; sin caso (datos anteriores), el de PDF no accesible. */
+  const avisoHorarios = j => (Object.prototype.hasOwnProperty.call(AVISOS_HORARIOS, j && j.horarios_error)
+    ? AVISOS_HORARIOS[j.horarios_error] : AVISOS_HORARIOS.pdf_no_accesible);
 
   /** Aspecto del botón del fichero: «compartir» solo si el navegador puede compartir ficheros y el dispositivo es táctil. */
   const modoBoton = (puedeCompartir, tactil) => (puedeCompartir && tactil ? 'compartir' : 'descargar');
@@ -142,7 +150,7 @@
   /** Texto de una jornada en el selector. */
   const opcionJornada = j => `${j.fecha} · ${j.nombre}${j.especial ? ' (formato especial)' : ''}`;
 
-  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, modoBoton, seleccionar, porHora, porAtleta, horasDe, horarioDe, textoHoraDatos, AVISO_HORARIOS, AVISO_ESPECIAL, enlaceFam, opcionJornada };
+  const logica = { norm, aNumero, esCarrera, esSinMarca, mejoraMI, claveHora, filasDe, clubesDe, clubInicial, modoBoton, seleccionar, porHora, porAtleta, horasDe, horarioDe, textoHoraDatos, AVISOS_HORARIOS, avisoHorarios, AVISO_ESPECIAL, enlaceFam, opcionJornada };
   if (typeof module !== 'undefined' && module.exports) module.exports = logica;
   if (typeof document === 'undefined') return;
 
@@ -230,7 +238,7 @@
       return;
     }
     const aviso = st.jornada.horarios === 'error'
-      ? `<div class="banner" role="alert"><span class="i" aria-hidden="true">!</span><div>${AVISO_HORARIOS}</div></div>` : '';
+      ? `<div class="banner" role="alert"><span class="i" aria-hidden="true">!</span><div>${avisoHorarios(st.jornada)}</div></div>` : '';
     if (st.vista === 'hora') {
       list.innerHTML = aviso + porHora(sel).map(G => `
       <section class="card">

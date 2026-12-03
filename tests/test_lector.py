@@ -321,8 +321,41 @@ def test_pdf_con_plantilla_desconocida(monkeypatch):
 
 
 def test_pdf_corrupto():
-    j = extraer_con(lambda url: b"no es un pdf")
+    j = extraer_con(lambda url: b"%PDF-1.7\nbasura sin estructura")
     assert (j["horarios"]["estado"], j["horarios"]["tipo"]) == ("error", "pdf")
+
+
+PAGINA_PHP = (b"\xef\xbb\xbf<!DOCTYPE html>\n<html lang=\"es\"><head><title>Horarios</title></head>"
+              b"<body><p>Consulte los horarios</p></body></html>")
+
+
+@pytest.mark.parametrize("datos,parece", [
+    (PAGINA_PHP, "parece una página HTML"),
+    (b"\n\n<html><body>Error</body></html>", "parece una página HTML"),
+    (b"", "está vacía"),
+    (b"PK\x03\x04 un zip", "empieza por"),
+])
+def test_respuesta_que_no_es_un_pdf(datos, parece):
+    avisos = []
+    j = extraer_con(lambda url: datos, avisos=avisos)
+    assert (j["horarios"]["estado"], j["horarios"]["tipo"]) == ("error", "formato")
+    assert j["horarios"]["mensaje"].startswith("la respuesta no es un PDF") and parece in j["horarios"]["mensaje"]
+    assert any("(formato)" in a and "no es un PDF" in a for a in avisos)
+    assert len(j["pruebas"]) == 1 and all("horario" not in g for g in j["pruebas"][0]["grupos"])
+
+
+def test_cabecera_pdf_dentro_de_los_primeros_1024_bytes_no_es_error_de_formato():
+    j = extraer_con(lambda url: b" " * 500 + pdf_de_event14())
+    assert j["horarios"].get("tipo") != "formato"
+
+
+@pytest.mark.parametrize("estado", [403, 404])
+def test_errores_http_siguen_siendo_de_descarga(estado):
+    d = Descargador(pausa=0)
+    d._sesion = SesionFalsa(RespuestaFalsa([PAGINA_PHP], estado=estado))
+    j = extraer_con(d.bytes)
+    assert (j["horarios"]["estado"], j["horarios"]["tipo"]) == ("error", "descarga")
+    assert str(estado) in j["horarios"]["mensaje"]
 
 
 def test_enlace_de_otro_sitio_no_se_descarga():

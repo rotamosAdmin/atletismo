@@ -1322,9 +1322,13 @@ import io  # noqa: E402
 import pdfplumber  # noqa: E402
 
 from fam.avisos import (  # noqa: E402
-    AVISO_ERROR_HORARIOS, MARCA_SIN_HORARIOS, aviso_error_horarios, horas_horario, marca_horarios,
-    texto_horarios,
+    AVISOS_ERROR_HORARIOS, MARCA_SIN_HORARIOS, aviso_error_horarios, horas_horario, marca_horarios,
+    texto_error_horarios, texto_horarios,
 )
+
+NO_ACCESIBLE = AVISOS_ERROR_HORARIOS["pdf_no_accesible"]
+DOCUMENTO = AVISOS_ERROR_HORARIOS["documento_no_reconocido"]
+PDF_NO_RECONOCIDO = AVISOS_ERROR_HORARIOS["pdf_no_reconocido"]
 
 TIRA_A = "Calentamiento 10:00 - Cámara 10:25 - Pista 10:27 - Inicio 10:30"
 
@@ -1393,8 +1397,15 @@ def test_textos_de_horarios():
     assert marca_horarios({"horarios": "error"}, {}) == "" and marca_horarios({}, {}) == ""
     assert aviso_error_horarios({"horarios": "error", "aviso_horarios": "x"}) == "x"
     assert aviso_error_horarios({"horarios": "ok"}) == "" and aviso_error_horarios({}) == ""
-    assert AVISO_ERROR_HORARIOS == ("Error verificando horarios de cámara de llamada (PDF no accesible), "
-                                    "recomendada verificación manual posterior")
+    assert AVISOS_ERROR_HORARIOS == {
+        "pdf_no_accesible": "Error verificando horarios de cámara de llamada (PDF no accesible), "
+                            "recomendada verificación manual posterior",
+        "documento_no_reconocido": "Error verificando horarios de cámara de llamada (formato de documento no "
+                                   "reconocido), recomendada verificación manual posterior",
+        "pdf_no_reconocido": "Error verificando horarios de cámara de llamada (formato del PDF no reconocido), "
+                             "recomendada verificación manual posterior",
+    }
+    assert texto_error_horarios(None) == texto_error_horarios("otro") == NO_ACCESIBLE
 
 
 # 6.1 y 6.2 las tres versiones llevan lo mismo
@@ -1406,7 +1417,7 @@ def test_horarios_en_texto_html_y_pdf(j14036):
     for etiqueta, hora in (("Calentamiento", "10:00"), ("Cámara", "10:25"), ("Pista", "10:27"), ("Inicio", "10:30")):
         assert f">{etiqueta}</div>" in html_ and f">{hora}</div>" in html_
     assert TIRA_A in pdf
-    assert MARCA_SIN_HORARIOS not in texto + html_ + pdf and AVISO_ERROR_HORARIOS not in texto + html_ + pdf
+    assert MARCA_SIN_HORARIOS not in texto + html_ + pdf and NO_ACCESIBLE not in texto + html_ + pdf
 
 
 def test_html_de_horarios_solo_con_estilos_en_linea_y_sin_imagenes(j14036):
@@ -1437,8 +1448,8 @@ def test_el_aviso_mantiene_los_horarios_de_otros_grupos_si_uno_no_se_identifica(
 def test_pdf_ilegible_pone_el_aviso_general_y_ninguna_marca_por_grupo(j14036):
     c = contenido_aviso(con_horarios(j14036, estado="error"), SPRINT)
     texto, html_, pdf = las_tres_versiones(c)
-    assert texto.count(AVISO_ERROR_HORARIOS) == 1 and f"(!) {AVISO_ERROR_HORARIOS}" in texto
-    assert AVISO_ERROR_HORARIOS in html_ and f"(!) {AVISO_ERROR_HORARIOS}" in en_una_linea(pdf)
+    assert texto.count(NO_ACCESIBLE) == 1 and f"(!) {NO_ACCESIBLE}" in texto
+    assert NO_ACCESIBLE in html_ and f"(!) {NO_ACCESIBLE}" in en_una_linea(pdf)
     assert MARCA_SIN_HORARIOS not in texto + html_ + pdf and "Calentamiento" not in texto + pdf
     assert "Belufenivu" not in texto  # el resto del aviso sigue siendo solo del club
     assert "Tadopevan Supisagises Fenozevava" in texto  # y lleva los atletas, calle u orden y MI de siempre
@@ -1446,7 +1457,7 @@ def test_pdf_ilegible_pone_el_aviso_general_y_ninguna_marca_por_grupo(j14036):
 
 def test_aviso_general_va_antes_que_las_pruebas(j14036):
     texto, _, _ = las_tres_versiones(contenido_aviso(con_horarios(j14036, estado="error"), SPRINT))
-    assert texto.index(AVISO_ERROR_HORARIOS) < texto.index("Longitud Sub 10 Masculino")
+    assert texto.index(NO_ACCESIBLE) < texto.index("Longitud Sub 10 Masculino")
 
 
 def test_html_escapa_las_horas_y_las_marcas(j14036):
@@ -1498,10 +1509,10 @@ def test_primer_aviso_con_el_pdf_ilegible_lleva_el_aviso_de_error(raiz, j14036):
     res, _, _ = _avisar(con_horarios(j14036, estado="error"), raiz, enviar)
     assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
     for m in enviar.mensajes:
-        assert AVISO_ERROR_HORARIOS in m.get_body(("plain",)).get_content()
-        assert AVISO_ERROR_HORARIOS in m.get_body(("html",)).get_content()
+        assert NO_ACCESIBLE in m.get_body(("plain",)).get_content()
+        assert NO_ACCESIBLE in m.get_body(("html",)).get_content()
         pdf = next(m.iter_attachments()).get_content()
-        assert AVISO_ERROR_HORARIOS in en_una_linea(texto_pdf(pdf))
+        assert NO_ACCESIBLE in en_una_linea(texto_pdf(pdf))
 
 
 def test_fallo_posterior_del_pdf_reenvia_con_el_aviso_de_error(raiz, j14036):
@@ -1509,7 +1520,7 @@ def test_fallo_posterior_del_pdf_reenvia_con_el_aviso_de_error(raiz, j14036):
     enviar = Enviador()
     res, _, _ = _avisar(con_horarios(j14036, estado="error"), raiz, enviar)
     assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"] and res["omitidos"] == []
-    assert AVISO_ERROR_HORARIOS in enviar.mensajes[0].get_body(("plain",)).get_content()
+    assert NO_ACCESIBLE in enviar.mensajes[0].get_body(("plain",)).get_content()
 
 
 def test_el_mismo_error_repetido_no_reenvia(raiz, j14036):
@@ -1525,7 +1536,7 @@ def test_recuperacion_tras_un_error_reenvia_completo(raiz, j14036):
     res, _, _ = _avisar(con_horarios(j14036), raiz, enviar)
     assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
     cuerpo = enviar.mensajes[0].get_body(("plain",)).get_content()
-    assert TIRA_A in cuerpo and AVISO_ERROR_HORARIOS not in cuerpo
+    assert TIRA_A in cuerpo and NO_ACCESIBLE not in cuerpo
 
 
 def test_registro_anterior_a_los_horarios_reenvia_con_horarios(raiz, j14036):
@@ -1539,16 +1550,19 @@ def test_registro_anterior_a_los_horarios_reenvia_con_horarios(raiz, j14036):
 
 
 @pytest.mark.parametrize("datos", ["2026-11-26T15:45:00+00:00", ""])
-def test_el_mensaje_de_error_se_lee_entero_dentro_de_los_margenes(j14036, datos):
+@pytest.mark.parametrize("tipo", ["descarga", "formato", "plantilla"])
+def test_el_mensaje_de_error_se_lee_entero_dentro_de_los_margenes(j14036, datos, tipo):
     j14036["extraido_en"] = datos
-    pdf = generar_pdf(contenido_aviso(con_horarios(j14036, estado="error"), SPRINT))
+    mensaje = texto_error_horarios({"descarga": "pdf_no_accesible", "formato": "documento_no_reconocido",
+                                    "plantilla": "pdf_no_reconocido"}[tipo])
+    pdf = generar_pdf(contenido_aviso(con_error(j14036, tipo=tipo), SPRINT))
     margen = 15 * 72 / 25.4  # en puntos
     with pdfplumber.open(io.BytesIO(pdf)) as doc:
         pagina = doc.pages[0]
         palabras = pagina.extract_words()
         assert all(p["x0"] >= margen and p["x1"] <= pagina.width - margen for p in palabras)
         texto = " ".join(pagina.extract_text().split())
-        assert f"(!) {AVISO_ERROR_HORARIOS}" in texto
+        assert f"(!) {mensaje}" in texto
         # el recuadro también queda dentro de los márgenes y las pruebas empiezan por debajo
         assert all(r["x0"] >= margen - 0.1 and r["x1"] <= pagina.width - margen + 0.1 for r in pagina.rects)
         fin = max(p["bottom"] for p in palabras if p["text"] == "posterior")
@@ -1581,7 +1595,7 @@ def test_un_aviso_enviado_con_el_texto_anterior_o_sin_mensaje_se_reenvia(raiz, j
     assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
     for m in enviar.mensajes:
         for cuerpo in (m.get_body(("plain",)).get_content(), m.get_body(("html",)).get_content()):
-            assert AVISO_ERROR_HORARIOS in cuerpo and TEXTO_ANTERIOR not in cuerpo
+            assert NO_ACCESIBLE in cuerpo and TEXTO_ANTERIOR not in cuerpo
     res, _, _ = _avisar(j, raiz, Enviador())
     assert res["enviados"] == []  # una sola vez
 
@@ -1831,7 +1845,7 @@ def test_publicar_con_pdf_ilegible_avisa_a_los_clubes_y_al_servicio_tecnico(cli_
     assert len(enviar.mensajes) == 3 and len(_para_soporte(enviar)) == 1
     assert enviar.mensajes[-1]["To"] == ", ".join(SOPORTE)  # después de los avisos a los clubes
     for m in enviar.mensajes[:2]:
-        assert AVISO_ERROR_HORARIOS in m.get_body(("plain",)).get_content()
+        assert NO_ACCESIBLE in m.get_body(("plain",)).get_content()
     out = capsys.readouterr().out
     assert "Aviso técnico: enviado (2 direcciones)" in out and "soporte@ejemplo.es" not in out
 
@@ -1869,7 +1883,7 @@ def test_jornada_sin_enlace_avisa_a_los_clubes_pero_no_al_servicio_tecnico(cli_e
     assert "Aviso técnico" not in capsys.readouterr().out
     assert enviar.mensajes and _para_soporte(enviar) == []
     for m in enviar.mensajes:
-        assert AVISO_ERROR_HORARIOS in m.get_body(("plain",)).get_content()
+        assert NO_ACCESIBLE in m.get_body(("plain",)).get_content()
 
 
 def test_el_fallo_del_aviso_tecnico_no_cambia_el_codigo_de_salida(cli_error, monkeypatch, capsys):
@@ -1878,3 +1892,75 @@ def test_el_fallo_del_aviso_tecnico_no_cambia_el_codigo_de_salida(cli_error, mon
     assert _lanzar(raiz, "--publicar") == 0
     out = capsys.readouterr().out
     assert "no se ha podido avisar al servicio técnico: ConnectionError" in out
+
+
+# --- el texto del error de horarios según el caso ------------------------------------------------------------
+
+CASOS = [("enlace", NO_ACCESIBLE), ("descarga", NO_ACCESIBLE), ("formato", DOCUMENTO),
+         ("pdf", PDF_NO_RECONOCIDO), ("plantilla", PDF_NO_RECONOCIDO)]
+
+
+@pytest.mark.parametrize("tipo,texto", CASOS)
+def test_primer_aviso_con_el_texto_de_su_caso(raiz, j14036, tipo, texto):
+    enviar = Enviador()
+    res, _, _ = _avisar(con_error(j14036, tipo=tipo), raiz, enviar)
+    assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
+    otros = [t for t in AVISOS_ERROR_HORARIOS.values() if t != texto]
+    for m in enviar.mensajes:
+        pdf = en_una_linea(texto_pdf(next(m.iter_attachments()).get_content()))
+        for cuerpo in (m.get_body(("plain",)).get_content(), m.get_body(("html",)).get_content(), pdf):
+            assert texto in cuerpo and not any(o in cuerpo for o in otros)
+
+
+def test_sin_enlace_lleva_el_texto_de_pdf_no_accesible(j14036):
+    j = con_horarios(j14036, estado="no_publicado")
+    assert contenido_aviso(j, SPRINT)["aviso_horarios"] == NO_ACCESIBLE
+
+
+def test_cambia_el_caso_del_error_y_se_reenvia(raiz, j14036):
+    _avisar(con_error(j14036, tipo="descarga"), raiz, Enviador())
+    enviar = Enviador()
+    res, _, _ = _avisar(con_error(j14036, tipo="plantilla"), raiz, enviar)
+    assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
+    cuerpo = enviar.mensajes[0].get_body(("plain",)).get_content()
+    assert PDF_NO_RECONOCIDO in cuerpo and NO_ACCESIBLE not in cuerpo
+
+
+@pytest.mark.parametrize("antes", ["enlace", "descarga"])
+def test_del_enlace_o_descarga_rotos_a_sin_enlace_no_se_reenvia(raiz, j14036, antes):
+    _avisar(con_error(j14036, tipo=antes), raiz, Enviador())
+    enviar = Enviador()
+    res, _, _ = _avisar(con_horarios(j14036, estado="no_publicado"), raiz, enviar)
+    assert enviar.mensajes == [] and res["omitidos"] == ["A.D. Sprint", "A.A. Valdemoro"]
+
+
+def test_error_de_formato_avisado_como_no_accesible_se_reenvia(raiz, j14036):
+    j = con_error(j14036, tipo="plantilla")
+    # registro de la versión anterior: el mismo error, avisado con «(PDF no accesible)»
+    registro = {f"{j['id']}|{s.clave}": resumen({**contenido_aviso(j, s), "aviso_horarios": NO_ACCESIBLE})
+                for s in (SPRINT, VALDEMORO)}
+    escribir_registro(raiz / ".avisos" / "enviados.json", registro)
+    enviar = Enviador()
+    res, _, _ = _avisar(j, raiz, enviar)
+    assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
+    assert PDF_NO_RECONOCIDO in enviar.mensajes[0].get_body(("plain",)).get_content()
+    res, _, _ = _avisar(j, raiz, Enviador())
+    assert res["enviados"] == []  # una sola vez
+
+
+def test_el_pdf_se_recupera_tras_un_error_de_formato(raiz, j14036):
+    _avisar(con_error(j14036, tipo="plantilla"), raiz, Enviador())
+    enviar = Enviador()
+    res, _, _ = _avisar(con_horarios(j14036), raiz, enviar)
+    assert res["enviados"] == ["A.D. Sprint", "A.A. Valdemoro"]
+    cuerpo = enviar.mensajes[0].get_body(("plain",)).get_content()
+    assert TIRA_A in cuerpo and not any(t in cuerpo for t in AVISOS_ERROR_HORARIOS.values())
+
+
+@pytest.mark.parametrize("tipo,texto", CASOS)
+def test_el_correo_tecnico_cita_el_texto_de_su_caso(raiz_soporte, j14036, tipo, texto):
+    enviar = Enviador()
+    _soporte(con_error(j14036, tipo=tipo), raiz_soporte, enviar)
+    cuerpo = enviar.mensajes[0].get_content()
+    assert f"Los clubes han recibido su aviso con «{texto}»." in cuerpo
+    assert f"Tipo de error: {tipo}" in cuerpo

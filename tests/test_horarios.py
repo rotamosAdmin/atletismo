@@ -126,6 +126,20 @@ def test_14038_celda_con_dos_valores():
     assert f["camara"] == ["10:05"]
 
 
+def test_14058_cabecera_en_dos_lineas():
+    filas = leer_pdf(pdf_real("horarios_14058.pdf"))
+    assert len(filas) == 44
+    f = buscar(filas, "200m Sub 8 Femenino", "Serie 1")
+    assert (f["calentamiento"], f["camara"], f["pista"], f["inicio"]) == (
+        ["10:00"], ["10:20"], ["10:25"], ["10:30"])
+    f = buscar(filas, "Altura Sub 12 Masculino", "Grupo C")
+    assert (f["calentamiento"], f["camara"], f["pista"], f["inicio"]) == (
+        ["11:50"], ["12:10"], ["12:15"], ["12:30"])
+    # cada tabla de la página 2 con las columnas de su propia cabecera
+    assert buscar(filas, "Longitud Sub 14 Masculino", "Grupo D")["inicio"] == ["12:00"]
+    assert buscar(filas, "Peso (2kg) Sub 10 Femenino", "Grupo A")["calentamiento"] == ["09:55"]
+
+
 def test_no_es_un_pdf():
     with pytest.raises(PdfIlegible):
         leer_pdf(b"esto no es un pdf")
@@ -192,6 +206,47 @@ def test_sin_inicio_prueba_o_grupo_es_plantilla_desconocida(monkeypatch, cabecer
     pdf = pdf_horarios([[bloque("cuatro", [fila("Serie 1", COMPLETA, ["800m Femenino"])])]])
     with pytest.raises(PlantillaDesconocida):
         leer_pdf(pdf)
+
+
+def test_cabecera_en_dos_lineas_con_inicio_mas_arriba():
+    pdf = pdf_horarios([[bloque("dos_lineas", [fila("Serie 1", COMPLETA, ["200m Sub 8 Femenino"])])]])
+    assert leer_pdf(pdf) == [{"prueba": "200m Sub 8 Femenino", "grupo": "Serie 1", "pagina": 1, **COMPLETA}]
+
+
+def test_varias_tablas_con_la_cabecera_en_dos_lineas_en_la_misma_pagina():
+    pdf = pdf_horarios([[
+        bloque("dos_lineas", [fila("Grupo A", horas("09:40", "10:00", "10:05", "10:15"),
+                                   ["Longitud Sub 14 Femenino", "Longitud Sub 14 Masculino"])], y=180),
+        bloque("dos_lineas", [fila("Grupo A", horas("09:55", "10:15", "10:20", "10:30"),
+                                   ["Peso (2kg) Sub 10 Femenino"])], y=300),
+        bloque("dos_lineas", [fila("Grupo A", horas("09:35", "09:55", "10:00", "10:15"),
+                                   ["Altura Sub 12 Femenino"])], y=420),
+    ]])
+    filas = leer_pdf(pdf)
+    assert len(filas) == 4
+    assert buscar(filas, "Longitud Sub 14 Masculino", "Grupo A") == {
+        "prueba": "Longitud Sub 14 Masculino", "grupo": "Grupo A", "pagina": 1,
+        **horas("09:40", "10:00", "10:05", "10:15")}
+    assert buscar(filas, "Peso (2kg) Sub 10 Femenino", "Grupo A")["calentamiento"] == ["09:55"]
+    assert buscar(filas, "Altura Sub 12 Femenino", "Grupo A")["inicio"] == ["10:15"]
+
+
+def test_cabecera_con_prueba_y_serie_pero_sin_inicio_es_plantilla_desconocida(monkeypatch):
+    columnas, cabeceras = pdfs_sinteticos.PLANTILLAS["dos_lineas"]
+    x0, x1 = columnas["inicio"]
+    monkeypatch.setitem(pdfs_sinteticos.PLANTILLAS, "dos_lineas",
+                        (columnas, [c for c in cabeceras if not x0 <= c[0] < x1]))
+    pdf = pdf_horarios([[bloque("dos_lineas", [fila("Serie 1", COMPLETA, ["800m Femenino"])])]])
+    with pytest.raises(PlantillaDesconocida, match="inicio"):
+        leer_pdf(pdf)
+
+
+def test_fila_con_prueba_y_grupo_como_palabras_no_es_cabecera():
+    pdf = pdf_horarios([[bloque("dos_lineas", [
+        fila("Serie 1", COMPLETA, ["800m Femenino"]),
+        fila("Grupo Z", COMPLETA, ["Prueba inexistente"]),
+    ])]])
+    assert [f["prueba"] for f in leer_pdf(pdf)] == ["800m Femenino", "Prueba inexistente"]
 
 
 def test_pdf_sin_tabla():

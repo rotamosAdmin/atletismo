@@ -322,3 +322,29 @@ def test_jornada_sin_enlace_al_pdf_publica_la_marca_de_error():
     j = _extraer(URL_14036, {URL_14036: html})
     assert j["horarios"] == {"estado": "no_publicado"}
     assert datos_publicos(j)["horarios"] == "error"
+
+
+@pytest.mark.parametrize("horarios,caso", [
+    ({"estado": "no_publicado"}, "pdf_no_accesible"),
+    ({"estado": "error", "tipo": "enlace", "mensaje": "secreto-enlace"}, "pdf_no_accesible"),
+    ({"estado": "error", "tipo": "descarga", "mensaje": "secreto-403"}, "pdf_no_accesible"),
+    ({"estado": "error", "tipo": "formato", "mensaje": "secreto-html"}, "documento_no_reconocido"),
+    ({"estado": "error", "tipo": "pdf", "mensaje": "secreto-pdf"}, "pdf_no_reconocido"),
+    ({"estado": "error", "tipo": "plantilla", "mensaje": "secreto-plantilla"}, "pdf_no_reconocido"),
+])
+def test_caso_del_error_de_horarios_publicado(tmp_path, horarios, caso):
+    j = _extraer(URL_14036)
+    j["horarios"] = {**horarios, "url": "https://www.atletismomadrid.com/x.pdf"}
+    escribir_jornada(j, tmp_path)
+    texto = (tmp_path / "jornadas" / "14036.json").read_text(encoding="utf-8")
+    datos = json.loads(texto)
+    assert (datos["horarios"], datos["horarios_error"]) == ("error", caso)
+    assert "secreto" not in texto and '"tipo"' not in texto and '"mensaje"' not in texto
+    assert horarios.get("tipo", "no_publicado") not in texto.replace(caso, "")
+
+
+@pytest.mark.parametrize("estado", ["ok", "sin_leer"])
+def test_sin_error_no_se_publica_el_caso(estado):
+    j = _extraer(URL_14036)
+    j["horarios"] = {"estado": estado}
+    assert "horarios_error" not in datos_publicos(j)

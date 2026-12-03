@@ -4,6 +4,9 @@ Una tabla puede traer calentamiento, cámara, pista e inicio, o solo algunas de 
 con «Inicio»). La que solo tiene «Acceso» e «Inicio» es distinta: «Acceso» es la cámara de llamadas y
 su inicio prevalece sobre el de la FAM.
 
+Cada tabla se reconoce por su cabecera: «Prueba» con «Serie» o «Grupo» en la misma línea. Las demás
+etiquetas pueden ocupar una o varias líneas dentro de su celda; «Inicio» se exige como columna.
+
 La tabla del PDF es una rejilla dibujada con líneas. Las columnas de hora y de serie llevan una línea
 por celda combinada (un mismo juego de horas puede servir a varias pruebas) y la columna de prueba,
 una por prueba; por eso se lee por geometría y no por el texto.
@@ -107,10 +110,17 @@ def _centro_en(palabra, columna):
 
 
 def _cabeceras(palabras):
-    """Palabras «Prueba» que encabezan una tabla: tienen «Inicio» en la misma línea."""
-    inicios = [w for w in palabras if w["text"] == "Inicio"]
+    """Palabras «Prueba» que encabezan una tabla: tienen «Serie» o «Grupo» en la misma línea, a su derecha.
+
+    «Inicio» no sirve de ancla porque su etiqueta puede ocupar dos líneas («Inicio / prueba») y quedar
+    más arriba; se exige después, como columna de la tabla. Una línea con alguna hora es una fila de
+    datos (una prueba «Prueba …» en un «Grupo Z»), nunca una cabecera.
+    """
+    grupos = [w for w in palabras if w["text"] in ("Serie", "Grupo")]
+    horas = [w for w in palabras if HORA.match(w["text"])]
     return sorted((w for w in palabras if w["text"] == "Prueba"
-                   and any(abs(i["top"] - w["top"]) < 3 for i in inicios)),
+                   and any(abs(g["top"] - w["top"]) < 3 and g["x0"] > w["x1"] for g in grupos)
+                   and not any(abs(h["top"] - w["top"]) < 3 for h in horas)),
                   key=lambda w: w["top"])
 
 

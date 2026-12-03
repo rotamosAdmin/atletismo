@@ -16,7 +16,10 @@ from zoneinfo import ZoneInfo
 
 from . import correo
 from .club import Club
-from .salida import estado_jornada, horario_publico, horarios_publicados
+from .salida import (
+    DOCUMENTO_NO_RECONOCIDO, PDF_NO_ACCESIBLE, PDF_NO_RECONOCIDO, error_horarios_publicado, estado_jornada,
+    horario_publico, horarios_publicados,
+)
 from .texto import normalizar_club
 
 ESTADO_AVISABLE = "Lista de salida"
@@ -195,9 +198,19 @@ def texto_hora_datos(extraido_en):
 
 
 MARCA_SIN_HORARIOS = "Horarios específicos no disponibles"
-# El mismo texto que AVISO_HORARIOS en web/app.js (lo comprueba tests/web.test.js).
-AVISO_ERROR_HORARIOS = ("Error verificando horarios de cámara de llamada (PDF no accesible), "
-                        "recomendada verificación manual posterior")
+# Caso publicado (``horarios_error``) -> texto del aviso. Los mismos textos que AVISOS_HORARIOS en
+# web/app.js (lo comprueba tests/web.test.js).
+AVISOS_ERROR_HORARIOS = {
+    caso: f"Error verificando horarios de cámara de llamada ({motivo}), recomendada verificación manual posterior"
+    for caso, motivo in ((PDF_NO_ACCESIBLE, "PDF no accesible"),
+                         (DOCUMENTO_NO_RECONOCIDO, "formato de documento no reconocido"),
+                         (PDF_NO_RECONOCIDO, "formato del PDF no reconocido"))
+}
+
+
+def texto_error_horarios(caso):
+    """Texto del aviso para el caso publicado; sin caso conocido, el de PDF no accesible."""
+    return AVISOS_ERROR_HORARIOS.get(caso, AVISOS_ERROR_HORARIOS[PDF_NO_ACCESIBLE])
 ETIQUETAS_HORARIO = (("calentamiento", "Calentamiento"), ("camara", "Cámara"), ("pista", "Pista"))
 
 
@@ -285,7 +298,8 @@ def contenido_aviso(jornada, suscripcion):
         # «ok» (PDF leído) o «error» (no se ha podido leer o no hay enlace).
         **({"horarios": horarios} if horarios else {}),
         # El texto va en el contenido para que, si cambia, cambie la huella y se reenvíe.
-        **({"aviso_horarios": AVISO_ERROR_HORARIOS} if horarios == "error" else {}),
+        **({"aviso_horarios": texto_error_horarios(error_horarios_publicado(jornada))}
+           if horarios == "error" else {}),
         "pruebas": entradas,
     }
 
@@ -644,7 +658,7 @@ def cuerpo_soporte(jornada):
     h = jornada["horarios"]
     return "\n".join([
         "No se han podido leer los horarios (calentamiento, cámara y pista) del PDF de la FAM.",
-        "Los clubes han recibido su aviso con «" + AVISO_ERROR_HORARIOS + "».",
+        "Los clubes han recibido su aviso con «" + texto_error_horarios(error_horarios_publicado(jornada)) + "».",
         "",
         f"Jornada: {jornada['id']} - {jornada['nombre']} ({jornada['fecha']})",
         f"Índice de la jornada: {jornada.get('url', '')}",

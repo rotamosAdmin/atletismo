@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from fam import descarga
-from fam.avisos import AVISO_ERROR_HORARIOS
+from fam.avisos import AVISOS_ERROR_HORARIOS
 from fam.lector import extraer_jornada
 from fam.salida import escribir_jornada, problemas_privacidad
 from conftest import URL_14036, ObtenerFixtures
@@ -72,6 +72,6 @@ def test_fichero_compartible_con_horarios(tmp_path):
     assert '"horario":{"calentamiento":"10:00","camara":"10:25","pista":"10:27"}' in datos
     # la misma app: pinta la tira y las dos marcas, y no ofrece compartir el fichero recibido
     assert "Horarios específicos no disponibles" in html
-    assert AVISO_ERROR_HORARIOS in html
+    assert all(texto in html for texto in AVISOS_ERROR_HORARIOS.values())
     assert "$('share').hidden = true" in html
     assert "M-9000045-A-T-s" not in html
