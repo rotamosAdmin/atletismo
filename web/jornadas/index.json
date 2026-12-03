@@ -1,42 +1,10 @@
 [
  {
-  "id": "14043",
-  "nombre": "Reunión FAM 6 Gallur",
+  "id": "14058",
+  "nombre": "Jornada de Menores 10 Gallur",
   "lugar": "Madrid - Gallur",
-  "fecha": "29/11/2026",
-  "estado": "Finalizada",
-  "extraido_en": "2026-11-29T19:01:12+00:00"
- },
- {
-  "id": "14038",
-  "nombre": "Jornada de Menores 8 Gallur",
-  "lugar": "Madrid - Gallur",
-  "fecha": "29/11/2026",
-  "estado": "Finalizada",
-  "extraido_en": "2026-11-29T14:00:36+00:00"
- },
- {
-  "id": "14268",
-  "nombre": "Trofeo Matinot Jabalina",
-  "lugar": "Madrid-VLL",
-  "fecha": "28/11/2026",
-  "estado": "Finalizada",
-  "extraido_en": "2026-11-29T21:00:40+00:00"
- },
- {
-  "id": "14069",
-  "nombre": "I Cross Ciudad de Alcorcón",
-  "lugar": "Alcorcón",
-  "fecha": "28/11/2026",
-  "especial": true,
-  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14069/index.php"
- },
- {
-  "id": "14042",
-  "nombre": "Reunión FAM 5 Gallur",
-  "lugar": "Madrid - Gallur",
-  "fecha": "28/11/2026",
-  "estado": "Finalizada",
-  "extraido_en": "2026-11-28T20:00:23+00:00"
+  "fecha": "06/12/2026",
+  "estado": "Lista de salida",
+  "extraido_en": "2026-12-03T12:59:42+00:00"
  }
 ]
