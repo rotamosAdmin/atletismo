@@ -192,6 +192,12 @@ MOTIVO_SIN_ATLETAS = "aún no tiene atletas publicados"
 PASADAS_RETENCION = 3  # a la tercera pasada seguida se publica tal como llegue
 
 
+def sin_listas_de_salida(jornada):
+    """Si todas las pruebas de la jornada se han omitido solo porque aún no tienen atletas publicados."""
+    omitidas = jornada.get("omitidas") or []
+    return bool(omitidas) and all(MOTIVO_SIN_ATLETAS in o.get("motivo", "") for o in omitidas)
+
+
 def motivos_dudosa(jornada, guardado, horarios_publicados):
     """Por qué la lectura empeora lo publicado (lista vacía si no lo empeora).
 

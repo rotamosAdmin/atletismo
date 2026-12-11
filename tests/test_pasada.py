@@ -327,6 +327,61 @@ def test_prueba_sin_atletas_todavia_no_retiene(repo, base):
     assert reg.avisos == [("14037", False, False)]
 
 
+SIN_ATLETAS = "EstructuraDesconocida: La prueba aún no tiene atletas publicados"
+
+
+def test_jornada_sin_listas_de_salida_no_es_un_fallo(repo, base, capsys):
+    _soporte(repo)
+    sin_listas = jornada(base, "14037", "28/11/2026", pruebas=[],
+                         omitidas=[{"evento": f"event{n}", "descripcion": "60m", "motivo": SIN_ATLETAS}
+                                   for n in (1, 2)])
+    fam = Fam(portada(("14037", "28/11")), {"14037": sin_listas})
+    reg = Registro()
+    for hora in range(4):
+        assert pasar(repo, fam, reg, ahora=VIERNES + timedelta(hours=hora)) == 0
+    assert reg.correos == [] and reg.avisos == []
+    assert fam.leidas == ["14037"] * 4                       # se relee en cada pasada
+    estado = _estado(repo)
+    assert "14037" not in estado["jornadas"] and "jornada:14037" not in estado["fallos"]
+    salida = capsys.readouterr().out
+    assert "sin listas de salida 14037; sin poder leer ninguna" in salida
+    assert "no se ha podido leer la jornada" not in salida
+    fam.jornadas["14037"] = jornada(base, "14037", "28/11/2026")   # la FAM publica las listas
+    assert pasar(repo, fam, reg, ahora=VIERNES + timedelta(hours=4)) == 0
+    assert reg.avisos == [("14037", False, False)] and "14037" in _estado(repo)["jornadas"]
+
+
+def test_sin_listas_resuelve_un_fallo_ya_comunicado(tmp_path):
+    _soporte(tmp_path)
+    fam = Fam(portada(("14037", "28/11")), {"14037": OSError("403 Forbidden")})
+    reg = Registro()
+    for hora in range(3):
+        assert pasar(tmp_path, fam, reg, ahora=VIERNES + timedelta(hours=hora)) == 0
+    assert _estado(tmp_path)["fallos"]["jornada:14037"]["comunicado"]
+    fam.jornadas["14037"] = {"id": "14037", "fecha": "28/11/2026", "pruebas": [],
+                             "omitidas": [{"evento": "event1", "motivo": SIN_ATLETAS}]}
+    assert pasar(tmp_path, fam, reg, ahora=VIERNES + timedelta(hours=3)) == 0
+    assert "jornada:14037" not in _estado(tmp_path)["fallos"]
+
+
+def test_sin_pruebas_por_otro_motivo_sigue_siendo_un_fallo(repo, base):
+    j = jornada(base, "14037", "28/11/2026", pruebas=[],
+                omitidas=[{"evento": "event1", "motivo": SIN_ATLETAS},
+                          {"evento": "event2", "motivo": "EstructuraDesconocida: tabla sin columnas"}])
+    fam = Fam(portada(("14037", "28/11")), {"14037": j})
+    assert pasar(repo, fam, Registro()) == 0
+    assert _estado(repo)["fallos"]["jornada:14037"] == {"n": 1, "comunicado": False}
+
+
+@pytest.mark.parametrize("omitidas, esperado", [
+    ([{"motivo": SIN_ATLETAS}, {"motivo": SIN_ATLETAS}], True),
+    ([{"motivo": SIN_ATLETAS}, {"motivo": "otro"}], False),
+    ([], False),
+])
+def test_sin_listas_de_salida(omitidas, esperado):
+    assert a.sin_listas_de_salida({"pruebas": [], "omitidas": omitidas}) is esperado
+
+
 # --- 2.3 estado ----------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("contenido", [None, "esto no es JSON", "[]", '{"jornadas": 3, "fallos": []}'])

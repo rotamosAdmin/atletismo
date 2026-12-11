@@ -123,6 +123,10 @@ Si una lectura empeora lo disponible (el PDF de horarios deja de leerse o desapa
 - **WHEN** una jornada nueva tiene una prueba que aún no tiene atletas publicados
 - **THEN** no se considera un error y la jornada se publica
 
+#### Scenario: Jornada sin listas de salida todavía
+- **WHEN** ninguna prueba de una jornada tiene aún atletas publicados
+- **THEN** no se considera un fallo ni se avisa al servicio técnico, no se publica y se vuelve a leer en la siguiente pasada
+
 ### Requirement: Aviso de fallos del automático
 El sistema MUST avisar por correo al servicio técnico cuando falle la actualización del código o la publicación, cuando no se reconozca la lista de la portada, o cuando la portada o una jornada no puedan leerse en tres pasadas seguidas. Una vez por fallo mientras persista y sin datos de atletas.
 

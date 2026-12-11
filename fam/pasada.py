@@ -194,13 +194,20 @@ def ejecutar(raiz, club, obtener, ahora, operaciones, programado=False, publicar
 
     # 3. Leer todo antes de escribir nada.
     nuevas = {}   # estado de cada jornada leída
-    leidas = []
+    leidas, sin_listas = [], []
     for _, j in a_leer:
         print(f"Leyendo la jornada {j['id']} ({j['url']})")
         clave = f"jornada:{j['id']}"
         try:
             jornada = op.leer(j["url"], dir_web, club, obtener)
             if not jornada["pruebas"]:
+                if a.sin_listas_de_salida(jornada):
+                    # No es un fallo: la FAM aún no ha puesto atletas. No se anota la lectura, para releerla.
+                    print(f"  {j['id']}: ninguna prueba tiene aún atletas publicados (sin listas de salida); "
+                          "se vuelve a leer en la siguiente pasada.")
+                    resueltos.add(clave)
+                    sin_listas.append(j["id"])
+                    continue
                 raise ValueError("no se ha podido leer ninguna prueba")
         except Exception as e:
             avisar(f"AVISO: no se ha podido leer la jornada {j['id']}: {type(e).__name__}: {e}")
@@ -277,7 +284,7 @@ def ejecutar(raiz, club, obtener, ahora, operaciones, programado=False, publicar
         for j in escritas:
             if "pruebas" in j:  # los eventos especiales no tienen estado: se reescriben en la siguiente
                 jornadas[j["id"]] = {**jornadas.get(j["id"], {}), "leida": None}
-        _resumen(leidas, [], retenidas, aplazadas, ocurridos)
+        _resumen(leidas, [], retenidas, aplazadas, ocurridos, sin_listas)
         return terminar(1, jornadas)
     resueltos.add("publicacion")
 
@@ -289,15 +296,16 @@ def ejecutar(raiz, club, obtener, ahora, operaciones, programado=False, publicar
             for e in especiales_publicar:
                 avisos.avisar_especial(e, raiz, simular=simular, enviar=enviar, avisar=avisar, pruebas=pruebas)
 
-    _resumen(leidas, [j["id"] for j in escritas], retenidas, aplazadas, ocurridos)
+    _resumen(leidas, [j["id"] for j in escritas], retenidas, aplazadas, ocurridos, sin_listas)
     jornadas = {i: v for i, v in {**previas, **nuevas}.items() if i in en_lista}
     return terminar(0, jornadas)
 
 
-def _resumen(leidas, escritas, retenidas, aplazadas, ocurridos):
+def _resumen(leidas, escritas, retenidas, aplazadas, ocurridos, sin_listas=()):
     def lista(ids):
         return ", ".join(sorted(ids)) or "ninguna"
     errores = [k for k in ocurridos if k.startswith("jornada:")]
     print(f"Resumen: leídas {lista(j['id'] for j in leidas)}; escritas {lista(escritas)}; "
           f"retenidas {lista(retenidas)}; aplazadas {lista(aplazadas)}; "
+          f"sin listas de salida {lista(sin_listas)}; "
           f"sin poder leer {lista(k.split(':', 1)[1] for k in errores)}.")
