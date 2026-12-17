@@ -537,3 +537,30 @@ def test_informe_marca_los_grupos_del_club_propio():
     propios = {(s["prueba"], s["grupo"]): s["propio"] for s in informe["incompletos"]}
     assert propios == {("Longitud Sub 12 Femenino", "Grupo F"): True,
                        ("Longitud Sub 12 Masculino", "Grupo F"): False}
+
+
+# --- combinadas -----------------------------------------------------------------------------------------
+
+def test_asignar_combinada_por_el_nombre_de_la_prueba_suelta():
+    desc = "Pentatlón Sub 18 Femenino · 60m vallas (0,762) Sub 18 Femenino"
+    j = jornada(("Serie 2", "10:28"), desc=desc)
+    informe = asignar(j, [fila_pdf("Serie 2", "09:58", "10:18", "10:23", "10:28",
+                                   prueba="60m vallas (0,762) Sub 18 Femenino")])
+    assert j["pruebas"][0]["grupos"][0]["horario"] == {
+        "calentamiento": "09:58", "camara": "10:18", "pista": "10:23"}
+    assert informe["filas_sin_grupo"] == []
+
+
+def test_asignar_concurso_de_combinada_sin_nombre_de_grupo():
+    desc = "Pentatlón Sub 18 Femenino · Altura Sub 18 Femenino"
+    j = jornada(("", "10:30"), desc=desc)
+    asignar(j, [fila_pdf("Grupo A", "09:50", "10:10", "10:15", "10:30", prueba="Altura Sub 18 Femenino")])
+    assert j["pruebas"][0]["grupos"][0]["horario"]["camara"] == "10:10"
+
+
+def test_asignar_grupo_sin_nombre_con_varias_filas_no_elige():
+    j = jornada(("", "10:30"), desc="Pentatlón Sub 16 Femenino · 600m Sub 16 Femenino")
+    informe = asignar(j, [fila_pdf("Serie 1", "09:50", "10:10", "10:15", "10:30", prueba="600m Sub 16 Femenino"),
+                          fila_pdf("Serie 2", "09:54", "10:14", "10:19", "10:34", prueba="600m Sub 16 Femenino")])
+    assert "horario" not in j["pruebas"][0]["grupos"][0]
+    assert informe["sin_identificar"][0]["motivo"] == "sin fila en el PDF"

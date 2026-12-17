@@ -257,6 +257,35 @@ def _clave(prueba, grupo):
     return normalizar(prueba), normalizar(grupo)
 
 
+def _nombres_de_la_prueba(descripcion):
+    """Nombres con los que el PDF puede llamar a una prueba de la FAM.
+
+    En las combinadas la FAM antepone la prueba combinada («Pentatlón Sub 18 Femenino · 60m vallas
+    (0,762) Sub 18 Femenino») y el PDF solo trae la prueba suelta: se prueba primero el nombre entero.
+    """
+    nombres = [normalizar(descripcion)]
+    if "·" in descripcion:
+        nombres.append(normalizar(descripcion.rsplit("·", 1)[1]))
+    return nombres
+
+
+def _clave_en_el_pdf(descripcion, nombre, por_clave):
+    """La clave de ``por_clave`` que corresponde al grupo de la FAM, o la suya propia si no hay ninguna.
+
+    Un grupo de la FAM sin nombre (los concursos de las combinadas) es la única fila de su prueba en el
+    PDF, sea cual sea el nombre que le dé («Grupo A»); con varias, no se elige.
+    """
+    grupo = normalizar(nombre)
+    for prueba in _nombres_de_la_prueba(descripcion):
+        if (prueba, grupo) in por_clave:
+            return prueba, grupo
+        if not grupo:
+            unicas = [c for c in por_clave if c[0] == prueba]
+            if len(unicas) == 1:
+                return unicas[0]
+    return _clave(descripcion, nombre)
+
+
 def _evaluar(candidatas, hora_fam):
     """Qué se puede aceptar de las filas del PDF de un grupo: ``(horas, faltan, motivo)``.
 
@@ -298,8 +327,9 @@ def _evaluar(candidatas, hora_fam):
 def _inicio_de_la_prueba(descripcion, por_clave):
     """Primer inicio válido de las filas de acceso e inicio de una prueba (de cualquier club), o None."""
     inicios = []
+    nombres = _nombres_de_la_prueba(descripcion)
     for (prueba, _), filas in por_clave.items():
-        if prueba == normalizar(descripcion) and _campos(filas[0]) == CAMPOS_ACCESO:
+        if prueba in nombres and _campos(filas[0]) == CAMPOS_ACCESO:
             horas, _, motivo = _evaluar(filas, None)
             if motivo is None and "inicio" in horas:
                 inicios.append(horas["inicio"])
@@ -330,7 +360,7 @@ def asignar(jornada, filas, club=None):
         for grupo in prueba["grupos"]:
             total += 1
             grupo.pop("horario", None)
-            clave = _clave(prueba["descripcion"], grupo["nombre"])
+            clave = _clave_en_el_pdf(prueba["descripcion"], grupo["nombre"], por_clave)
             usadas.add(clave)
             horas, faltan, motivo = _evaluar(por_clave.get(clave, []), grupo["hora"] or prueba.get("hora", ""))
             datos = {"evento": prueba["evento"], "prueba": prueba["descripcion"], "grupo": grupo["nombre"]}
