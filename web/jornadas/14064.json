@@ -5,7 +5,7 @@
  "fecha": "20/12/2026",
  "fecha_convocatoria": true,
  "estado": "Lista de salida",
- "extraido_en": "2026-12-17T12:47:14+00:00",
+ "extraido_en": "2026-12-17T18:47:17+00:00",
  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14064/index.html",
  "horarios": "ok",
  "pruebas": [
@@ -20,6 +20,11 @@
      "nombre": "Serie 2",
      "fecha": "20/12/2026",
      "hora": "10:28",
+     "horario": {
+      "calentamiento": "09:58",
+      "camara": "10:18",
+      "pista": "10:23"
+     },
      "atletas": [
       {
        "orden": "",
