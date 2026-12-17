@@ -1,0 +1,48 @@
+{
+ "id": "14259",
+ "nombre": "Reunión FAM 9 Gallur",
+ "lugar": "Madrid - Gallur",
+ "fecha": "20/12/2026",
+ "fecha_convocatoria": true,
+ "estado": "Lista de salida",
+ "extraido_en": "2026-12-17T14:46:59+00:00",
+ "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14259/index.html",
+ "horarios": "ok",
+ "pruebas": [
+  {
+   "evento": "event3",
+   "descripcion": "200m Masculino",
+   "fecha": "20/12/2026",
+   "hora": "16:45",
+   "estado": "Lista de Salida",
+   "grupos": [
+    {
+     "nombre": "Serie 12",
+     "fecha": "20/12/2026",
+     "hora": "17:23",
+     "horario": {
+      "calentamiento": "16:43",
+      "camara": "17:13",
+      "pista": "17:18"
+     },
+     "atletas": [
+      {
+       "orden": "",
+       "calle": "2",
+       "dorsal": "938",
+       "nombre": "Jaime Martinez De Jaime",
+       "categoria": "S18",
+       "nacimiento": "14/04/2010",
+       "club": "Atletismo Moralzarzal",
+       "mi": "26.23",
+       "resultado": "",
+       "puesto": "",
+       "intentos": []
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "omitidas": []
+}
