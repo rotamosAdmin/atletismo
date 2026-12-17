@@ -1,5 +1,13 @@
 [
  {
+  "id": "14329",
+  "nombre": "XXXIII Cross Villa de Parla",
+  "lugar": "Parla (Parque de las Comunidades - Parque del Lago)",
+  "fecha": "20/12/2026",
+  "especial": true,
+  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14329/index.php"
+ },
+ {
   "id": "14259",
   "nombre": "Reunión FAM 9 Gallur",
   "lugar": "Madrid - Gallur",
@@ -13,6 +21,6 @@
   "lugar": "Madrid - Gallur",
   "fecha": "20/12/2026",
   "estado": "Lista de salida",
-  "extraido_en": "2026-12-17T12:47:14+00:00"
+  "extraido_en": "2026-12-17T18:47:17+00:00"
  }
 ]
