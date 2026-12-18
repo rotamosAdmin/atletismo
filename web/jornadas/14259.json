@@ -5,9 +5,10 @@
  "fecha": "20/12/2026",
  "fecha_convocatoria": true,
  "estado": "Lista de salida",
- "extraido_en": "2026-12-17T14:46:59+00:00",
+ "extraido_en": "2026-12-18T17:41:36+00:00",
  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14259/index.html",
- "horarios": "ok",
+ "horarios": "error",
+ "horarios_error": "pdf_no_accesible",
  "pruebas": [
   {
    "evento": "event3",
@@ -20,11 +21,6 @@
      "nombre": "Serie 12",
      "fecha": "20/12/2026",
      "hora": "17:23",
-     "horario": {
-      "calentamiento": "16:43",
-      "camara": "17:13",
-      "pista": "17:18"
-     },
      "atletas": [
       {
        "orden": "",
