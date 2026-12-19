@@ -4,8 +4,8 @@
  "lugar": "Madrid-Gallur",
  "fecha": "20/12/2026",
  "fecha_convocatoria": true,
- "estado": "Lista de salida",
- "extraido_en": "2026-12-18T11:41:41+00:00",
+ "estado": "En curso",
+ "extraido_en": "2026-12-19T09:52:47+00:00",
  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14265/index.html",
  "horarios": "ok",
  "pruebas": [
@@ -14,7 +14,7 @@
    "descripcion": "200m Sub 8 Masculino",
    "fecha": "20/12/2026",
    "hora": "10:41",
-   "estado": "Lista de Salida",
+   "estado": "Finalizado",
    "grupos": [
     {
      "nombre": "Serie 2",
@@ -30,8 +30,8 @@
        "nacimiento": "21/12/2019",
        "club": "Atletismo Moralzarzal",
        "mi": "",
-       "resultado": "",
-       "puesto": "",
+       "resultado": "44.25",
+       "puesto": "6",
        "intentos": []
       }
      ]

@@ -4,8 +4,8 @@
  "lugar": "Madrid - Gallur",
  "fecha": "20/12/2026",
  "fecha_convocatoria": true,
- "estado": "Lista de salida",
- "extraido_en": "2026-12-17T18:47:17+00:00",
+ "estado": "En curso",
+ "extraido_en": "2026-12-19T09:52:23+00:00",
  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14064/index.html",
  "horarios": "ok",
  "pruebas": [
@@ -14,7 +14,7 @@
    "descripcion": "Pentatlón Sub 18 Femenino · 60m vallas (0,762) Sub 18 Femenino",
    "fecha": "20/12/2026",
    "hora": "10:25",
-   "estado": "Lista de Salida",
+   "estado": "Finalizado",
    "grupos": [
     {
      "nombre": "Serie 2",
@@ -35,8 +35,8 @@
        "nacimiento": "04/02/2011",
        "club": "Atletismo Moralzarzal",
        "mi": "10.81",
-       "resultado": "",
-       "puesto": "",
+       "resultado": "10.21",
+       "puesto": "3",
        "intentos": []
       }
      ]
@@ -48,7 +48,7 @@
    "descripcion": "Pentatlón Sub 18 Femenino · Altura Sub 18 Femenino",
    "fecha": "20/12/2026",
    "hora": "",
-   "estado": "Lista de Salida",
+   "estado": "En Progreso",
    "grupos": [
     {
      "nombre": "",
