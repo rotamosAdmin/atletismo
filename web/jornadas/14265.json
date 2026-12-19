@@ -5,7 +5,7 @@
  "fecha": "20/12/2026",
  "fecha_convocatoria": true,
  "estado": "En curso",
- "extraido_en": "2026-12-19T10:50:56+00:00",
+ "extraido_en": "2026-12-19T11:50:55+00:00",
  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14265/index.html",
  "horarios": "ok",
  "pruebas": [
@@ -163,8 +163,8 @@
        "nacimiento": "20/10/2016",
        "club": "Atletismo Moralzarzal",
        "mi": "2:22.74",
-       "resultado": "",
-       "puesto": "",
+       "resultado": "2:25.43",
+       "puesto": "12",
        "intentos": []
       }
      ]
@@ -176,7 +176,7 @@
    "descripcion": "600m Sub 16 Femenino",
    "fecha": "20/12/2026",
    "hora": "11:50",
-   "estado": "Lista de Salida",
+   "estado": "Finalizado",
    "grupos": [
     {
      "nombre": "Serie 2",
@@ -192,8 +192,8 @@
        "nacimiento": "03/03/2011",
        "club": "Atletismo Moralzarzal",
        "mi": "1:54.43",
-       "resultado": "",
-       "puesto": "",
+       "resultado": "1:53.71",
+       "puesto": "4",
        "intentos": []
       }
      ]
