@@ -5,7 +5,7 @@
  "fecha": "20/12/2026",
  "fecha_convocatoria": true,
  "estado": "En curso",
- "extraido_en": "2026-12-19T12:50:28+00:00",
+ "extraido_en": "2026-12-19T13:59:03+00:00",
  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14064/index.html",
  "horarios": "ok",
  "pruebas": [
@@ -114,7 +114,7 @@
    "descripcion": "Pentatlón Sub 18 Femenino · Longitud Sub 18 Femenino",
    "fecha": "20/12/2026",
    "hora": "",
-   "estado": "En Progreso",
+   "estado": "Finalizado",
    "grupos": [
     {
      "nombre": "",
@@ -147,7 +147,7 @@
    "descripcion": "Pentatlón Sub 18 Femenino · 800m Sub 18 Femenino",
    "fecha": "20/12/2026",
    "hora": "",
-   "estado": "Lista de Salida",
+   "estado": "Finalizado",
    "grupos": [
     {
      "nombre": "",
@@ -163,7 +163,7 @@
        "nacimiento": "04/02/2011",
        "club": "Atletismo Moralzarzal",
        "mi": "",
-       "resultado": "",
+       "resultado": "DNS",
        "puesto": "",
        "intentos": []
       }
