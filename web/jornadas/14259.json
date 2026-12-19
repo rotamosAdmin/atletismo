@@ -5,7 +5,7 @@
  "fecha": "20/12/2026",
  "fecha_convocatoria": true,
  "estado": "En curso",
- "extraido_en": "2026-12-19T15:50:37+00:00",
+ "extraido_en": "2026-12-19T16:50:39+00:00",
  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14259/index.html",
  "horarios": "error",
  "horarios_error": "pdf_no_accesible",
@@ -15,7 +15,7 @@
    "descripcion": "200m Masculino",
    "fecha": "20/12/2026",
    "hora": "16:45",
-   "estado": "Lista de Salida",
+   "estado": "Finalizado",
    "grupos": [
     {
      "nombre": "Serie 12",
@@ -31,8 +31,8 @@
        "nacimiento": "14/04/2010",
        "club": "Atletismo Moralzarzal",
        "mi": "26.23",
-       "resultado": "",
-       "puesto": "",
+       "resultado": "24.37",
+       "puesto": "4",
        "intentos": []
       }
      ]
