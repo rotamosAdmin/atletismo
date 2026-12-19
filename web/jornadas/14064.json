@@ -5,7 +5,7 @@
  "fecha": "20/12/2026",
  "fecha_convocatoria": true,
  "estado": "En curso",
- "extraido_en": "2026-12-19T09:52:23+00:00",
+ "extraido_en": "2026-12-19T10:50:32+00:00",
  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14064/index.html",
  "horarios": "ok",
  "pruebas": [
@@ -64,9 +64,13 @@
        "nacimiento": "04/02/2011",
        "club": "Atletismo Moralzarzal",
        "mi": "1.31",
-       "resultado": "",
-       "puesto": "",
-       "intentos": []
+       "resultado": "1.28",
+       "puesto": "13",
+       "intentos": [
+        "O",
+        "XO",
+        "XXX"
+       ]
       }
      ]
     }

@@ -5,7 +5,7 @@
  "fecha": "20/12/2026",
  "fecha_convocatoria": true,
  "estado": "En curso",
- "extraido_en": "2026-12-19T09:52:47+00:00",
+ "extraido_en": "2026-12-19T10:50:56+00:00",
  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14265/index.html",
  "horarios": "ok",
  "pruebas": [
@@ -43,7 +43,7 @@
    "descripcion": "500m Sub 10 Femenino",
    "fecha": "20/12/2026",
    "hora": "10:49",
-   "estado": "Lista de Salida",
+   "estado": "Finalizado",
    "grupos": [
     {
      "nombre": "Serie 2",
@@ -59,8 +59,8 @@
        "nacimiento": "19/07/2018",
        "club": "Atletismo Moralzarzal",
        "mi": "2:06.28",
-       "resultado": "",
-       "puesto": "",
+       "resultado": "2:10.79",
+       "puesto": "9",
        "intentos": []
       },
       {
@@ -72,8 +72,8 @@
        "nacimiento": "26/10/2018",
        "club": "Atletismo Moralzarzal",
        "mi": "1:53.51",
-       "resultado": "",
-       "puesto": "",
+       "resultado": "1:51.93",
+       "puesto": "2",
        "intentos": []
       },
       {
@@ -85,8 +85,8 @@
        "nacimiento": "20/02/2018",
        "club": "Atletismo Moralzarzal",
        "mi": "1:53.43",
-       "resultado": "",
-       "puesto": "",
+       "resultado": "1:49.92",
+       "puesto": "1",
        "intentos": []
       }
      ]
@@ -98,7 +98,7 @@
    "descripcion": "500m Sub 10 Masculino",
    "fecha": "20/12/2026",
    "hora": "10:57",
-   "estado": "Lista de Salida",
+   "estado": "Finalizado",
    "grupos": [
     {
      "nombre": "Serie 2",
@@ -114,8 +114,8 @@
        "nacimiento": "23/04/2018",
        "club": "Atletismo Moralzarzal",
        "mi": "1:54.10",
-       "resultado": "",
-       "puesto": "",
+       "resultado": "1:52.96",
+       "puesto": "6",
        "intentos": []
       }
      ]
@@ -127,7 +127,7 @@
    "descripcion": "600m Sub 12 Femenino",
    "fecha": "20/12/2026",
    "hora": "11:30",
-   "estado": "Lista de Salida",
+   "estado": "En Progreso",
    "grupos": [
     {
      "nombre": "Serie 2",
@@ -143,8 +143,8 @@
        "nacimiento": "17/11/2016",
        "club": "Atletismo Moralzarzal",
        "mi": "2:07.20",
-       "resultado": "",
-       "puesto": "",
+       "resultado": "1:59.63",
+       "puesto": "1",
        "intentos": []
       }
      ]
