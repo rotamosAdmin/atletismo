@@ -1,34 +1,18 @@
 [
  {
-  "id": "14329",
-  "nombre": "XXXIII Cross Villa de Parla",
-  "lugar": "Parla (Parque de las Comunidades - Parque del Lago)",
-  "fecha": "20/12/2026",
-  "especial": true,
-  "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14329/index.php"
- },
- {
-  "id": "14265",
-  "nombre": "Jornada de Menores 13 Gallur",
-  "lugar": "Madrid-Gallur",
-  "fecha": "20/12/2026",
-  "estado": "Finalizada",
-  "extraido_en": "2026-12-19T12:50:52+00:00"
- },
- {
-  "id": "14259",
-  "nombre": "Reunión FAM 9 Gallur",
+  "id": "14066",
+  "nombre": "Reunión FAM 12 Gallur",
   "lugar": "Madrid - Gallur",
-  "fecha": "20/12/2026",
-  "estado": "Finalizada",
-  "extraido_en": "2026-12-19T17:50:41+00:00"
+  "fecha": "27/12/2026",
+  "estado": "Lista de salida",
+  "extraido_en": "2026-12-24T09:00:25+00:00"
  },
  {
-  "id": "14064",
-  "nombre": "Reunión de Combinadas Sub 16 y Sub 18 Gallur",
+  "id": "14065",
+  "nombre": "Reunión FAM 11 Gallur",
   "lugar": "Madrid - Gallur",
-  "fecha": "20/12/2026",
-  "estado": "Finalizada",
-  "extraido_en": "2026-12-20T12:56:35+00:00"
+  "fecha": "26/12/2026",
+  "estado": "Lista de salida",
+  "extraido_en": "2026-12-24T09:00:07+00:00"
  }
 ]
