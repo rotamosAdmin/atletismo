@@ -1,0 +1,48 @@
+{
+ "id": "14086",
+ "nombre": "Reunión FAM 13 Gallur",
+ "lugar": "Madrid - Gallur",
+ "fecha": "03/01/2027",
+ "fecha_convocatoria": true,
+ "estado": "Lista de salida",
+ "extraido_en": "2027-01-02T09:18:15+00:00",
+ "fuente": "https://www.atletismomadrid.com/images/stories/ficheros/eventos/resultadosDirecto/14086/index.html",
+ "horarios": "ok",
+ "pruebas": [
+  {
+   "evento": "event10",
+   "descripcion": "Longitud Masculino",
+   "fecha": "03/01/2027",
+   "hora": "13:00",
+   "estado": "Lista de Salida",
+   "grupos": [
+    {
+     "nombre": "Grupo A",
+     "fecha": "03/01/2027",
+     "hora": "13:00",
+     "horario": {
+      "calentamiento": "12:20",
+      "camara": "12:25",
+      "pista": "12:30"
+     },
+     "atletas": [
+      {
+       "orden": "11",
+       "calle": "",
+       "dorsal": "896",
+       "nombre": "Marcos Gonzalez Ayllon",
+       "categoria": "S18",
+       "nacimiento": "04/07/2011",
+       "club": "Atletismo Moralzarzal",
+       "mi": "6.85",
+       "resultado": "",
+       "puesto": "",
+       "intentos": []
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "omitidas": []
+}

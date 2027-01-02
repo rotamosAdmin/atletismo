@@ -1,18 +1,10 @@
 [
  {
-  "id": "14066",
-  "nombre": "Reunión FAM 12 Gallur",
+  "id": "14086",
+  "nombre": "Reunión FAM 13 Gallur",
   "lugar": "Madrid - Gallur",
-  "fecha": "27/12/2026",
-  "estado": "Finalizada",
-  "extraido_en": "2026-12-27T13:02:26+00:00"
- },
- {
-  "id": "14065",
-  "nombre": "Reunión FAM 11 Gallur",
-  "lugar": "Madrid - Gallur",
-  "fecha": "26/12/2026",
-  "estado": "Finalizada",
-  "extraido_en": "2026-12-26T12:31:54+00:00"
+  "fecha": "03/01/2027",
+  "estado": "Lista de salida",
+  "extraido_en": "2027-01-02T09:18:15+00:00"
  }
 ]
